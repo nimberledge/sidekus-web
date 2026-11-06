@@ -3,7 +3,7 @@ import Board from './components/Board.jsx';
 import Controls from './components/Controls.jsx';
 import Menu from './components/Menu.jsx';
 import { gameReducer, newGame, sanitizeState, MODES } from './lib/game.js';
-import { STARTER } from './lib/library.js';
+import { DEFAULT_PUZZLE } from './lib/library.js';
 import { findConflicts, formatTime, isFilled, isSolved, maskHas } from './lib/puzzle.js';
 import { generate } from './lib/solver.js';
 import { load, save } from './lib/storage.js';
@@ -21,7 +21,7 @@ function initialSession() {
       ms: Number.isFinite(saved.ms) ? saved.ms : 0,
     };
   }
-  return { meta: STARTER[0], present: null, ms: 0 };
+  return { meta: DEFAULT_PUZZLE, present: null, ms: 0 };
 }
 
 export default function App() {

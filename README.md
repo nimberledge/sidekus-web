@@ -35,7 +35,8 @@ Desktop keys: `1-9` in the current mode, `Shift+digit` top, `Alt+digit` center, 
 `node scripts/build-puzzles.mjs [path/to/sidekus/data]` rebuilds the libraries from the original `data/` folder and checks every puzzle has exactly one solution.
 
 - `src/data/starter.json` ships with the app.
-- `src/data/nyt.json` (the scraped NYT Hard archive) is **gitignored**, so it isn't pushed or deployed unless you decide to remove that line in `.gitignore`. The app works without it.
+- `src/data/nyt-daily.json` is appended to every day by the `Scrape NYT Hard` GitHub Action (`scripts/scrape-nyt.mjs`, scheduled 06:17 UTC, also runnable by hand from the Actions tab). Each puzzle is checked for a unique solution that matches NYT's own before it is saved. The newest entry is the default puzzle on a fresh install.
+- `src/data/nyt.json` is an optional local back-catalogue (the older scraped archive). It is **gitignored**, so it is not pushed or deployed unless you remove that line in `.gitignore`. The app works without it.
 
 ## Deploying (Vercel)
 
