@@ -1,0 +1,262 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import Board from './components/Board.jsx';
+import Controls from './components/Controls.jsx';
+import Menu from './components/Menu.jsx';
+import { gameReducer, newGame, sanitizeState, MODES } from './lib/game.js';
+import { STARTER } from './lib/library.js';
+import { findConflicts, formatTime, isFilled, isSolved, maskHas } from './lib/puzzle.js';
+import { generate } from './lib/solver.js';
+import { load, save } from './lib/storage.js';
+import { usePageVisible, useSettings, useStopwatch, useTheme } from './hooks.js';
+
+const DIGIT_CODE = /^(?:Digit|Numpad)([1-9])$/;
+const NO_CONFLICTS = new Uint8Array(81);
+
+function initialSession() {
+  const saved = load('current', null);
+  if (saved?.meta?.puzzle && /^[0-9]{81}$/.test(saved.meta.puzzle)) {
+    return {
+      meta: saved.meta,
+      present: sanitizeState(saved.present, saved.meta.puzzle),
+      ms: Number.isFinite(saved.ms) ? saved.ms : 0,
+    };
+  }
+  return { meta: STARTER[0], present: null, ms: 0 };
+}
+
+export default function App() {
+  const [settings, updateSettings] = useSettings();
+  useTheme(settings.theme);
+
+  const [session] = useState(initialSession);
+  const [meta, setMeta] = useState(session.meta);
+  const [game, dispatch] = useReducer(gameReducer, null, () => newGame(session.meta.puzzle, session.present));
+  const [sel, setSel] = useState([]);
+  const [mode, setMode] = useState('digit');
+  const [multi, setMulti] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState('');
+  const [solves, setSolves] = useState(() => load('solves', []));
+
+  const { vals } = game.present;
+  const solved = isSolved(vals);
+  const visible = usePageVisible();
+  const clock = useStopwatch(session.ms, visible && !solved && !menuOpen);
+  const recorded = useRef(solved); // a puzzle restored already-solved must not log a second time
+
+  // --- persistence -----------------------------------------------------------
+  useEffect(() => {
+    save('current', { meta, present: game.present, ms: clock.read() });
+  }, [meta, game.present, clock.tick, clock]);
+  useEffect(() => save('solves', solves), [solves]);
+
+  // --- toast -----------------------------------------------------------------
+  useEffect(() => {
+    if (!toast) return undefined;
+    const id = setTimeout(() => setToast(''), 2600);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  // --- solve detection -------------------------------------------------------
+  useEffect(() => {
+    if (!solved) {
+      recorded.current = false;
+      return;
+    }
+    if (recorded.current) return;
+    recorded.current = true;
+    setSolves((s) => [{ id: meta.id, name: meta.name, ms: clock.read(), date: Date.now() }, ...s].slice(0, 500));
+  }, [solved, meta, clock]);
+
+  // --- derived board decorations --------------------------------------------
+  const conflicts = useMemo(() => (settings.showConflicts ? findConflicts(vals) : NO_CONFLICTS), [vals, settings.showConflicts]);
+
+  const matches = useMemo(() => {
+    const out = new Uint8Array(81);
+    if (!settings.highlightMatches || sel.length !== 1) return out;
+    const d = vals[sel[0]];
+    if (!d) return out;
+    const { top, center, bottom } = game.present;
+    for (let i = 0; i < 81; i++) {
+      if (vals[i] === d) out[i] = 1;
+      else if (!vals[i] && (maskHas(top[i], d) || maskHas(center[i], d) || maskHas(bottom[i], d))) out[i] = 2;
+    }
+    return out;
+  }, [settings.highlightMatches, sel, vals, game.present]);
+
+  const remaining = useMemo(() => {
+    const r = new Array(10).fill(9);
+    for (const v of vals) if (v) r[v]--;
+    return r;
+  }, [vals]);
+
+  // --- actions ---------------------------------------------------------------
+  const press = useCallback(
+    (d, forcedMode) => {
+      const m = forcedMode ?? mode;
+      if (solved || !sel.length) return;
+      if (m === 'digit') dispatch({ type: 'digit', sel, d, autoRemove: settings.autoRemove });
+      else if (m === 'color') dispatch({ type: 'color', sel, c: d });
+      else dispatch({ type: 'mark', sel, d, kind: m });
+    },
+    [mode, sel, solved, settings.autoRemove],
+  );
+
+  const erase = useCallback(() => {
+    if (!solved && sel.length) dispatch({ type: 'erase', sel });
+  }, [sel, solved]);
+
+  const startPuzzle = useCallback(
+    (p) => {
+      setMeta({ id: p.id, name: p.name, puzzle: p.puzzle });
+      dispatch({ type: 'load', puzzle: p.puzzle, present: null });
+      clock.set(0);
+      recorded.current = false;
+      setSel([]);
+      setMenuOpen(false);
+    },
+    [clock],
+  );
+
+  const generateNew = useCallback(
+    (difficulty) => {
+      setBusy(true);
+      // Yield once so the "Generating…" state paints before the (synchronous) search.
+      setTimeout(() => {
+        const { puzzle } = generate({ clues: difficulty.clues });
+        setBusy(false);
+        startPuzzle({ id: `gen-${Date.now()}`, name: `Random · ${difficulty.label}`, puzzle });
+      }, 30);
+    },
+    [startPuzzle],
+  );
+
+  const restart = useCallback(() => {
+    dispatch({ type: 'reset' });
+    clock.set(0);
+    recorded.current = false;
+    setSel([]);
+    setMenuOpen(false);
+  }, [clock]);
+
+  const check = useCallback(() => {
+    if (solved) return setToast('Solved!');
+    const bad = findConflicts(vals).some(Boolean);
+    if (bad) return setToast('Some digits repeat in a row, column or box.');
+    if (!isFilled(vals)) return setToast('No repeats so far. Keep going!');
+    return setToast('Hmm, something is off.');
+  }, [solved, vals]);
+
+  // --- keyboard --------------------------------------------------------------
+  useEffect(() => {
+    const onKey = (e) => {
+      if (menuOpen || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
+      const k = e.key.toLowerCase();
+
+      if ((e.ctrlKey || e.metaKey) && k === 'z') {
+        e.preventDefault();
+        dispatch({ type: e.shiftKey ? 'redo' : 'undo' });
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && k === 'y') {
+        e.preventDefault();
+        dispatch({ type: 'redo' });
+        return;
+      }
+
+      const m = DIGIT_CODE.exec(e.code);
+      if (m && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        const d = Number(m[1]);
+        // Modifier shortcuts mirror the old desktop app: Shift = top, Alt = center, Alt+Shift = bottom.
+        if (e.altKey && e.shiftKey) press(d, 'bottom');
+        else if (e.altKey) press(d, 'center');
+        else if (e.shiftKey) press(d, 'top');
+        else press(d);
+        return;
+      }
+
+      if (k === 'backspace' || k === 'delete') {
+        e.preventDefault();
+        erase();
+      } else if (k === ' ') {
+        e.preventDefault();
+        setMode((cur) => MODES[(MODES.indexOf(cur) + 1) % MODES.length]);
+      } else if (k.startsWith('arrow') && sel.length) {
+        e.preventDefault();
+        const head = sel[sel.length - 1];
+        const r = (head / 9) | 0;
+        const c = head % 9;
+        const nr = k === 'arrowup' ? (r + 8) % 9 : k === 'arrowdown' ? (r + 1) % 9 : r;
+        const nc = k === 'arrowleft' ? (c + 8) % 9 : k === 'arrowright' ? (c + 1) % 9 : c;
+        const next = nr * 9 + nc;
+        setSel(e.shiftKey || e.ctrlKey ? [...sel.filter((i) => i !== next), next] : [next]);
+      } else if (k === 'escape') {
+        setSel([]);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen, press, erase, sel]);
+
+  return (
+    <div className="app">
+      <header className="top">
+        <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label="Open menu">
+          ☰
+        </button>
+        <div className="title">
+          <strong>{meta.name}</strong>
+        </div>
+        <div className="timer" aria-live="off">
+          {formatTime(clock.read())}
+        </div>
+      </header>
+
+      <main className="stage">
+        <div className="board-wrap">
+          <Board state={game.present} given={game.given} conflicts={conflicts} matches={matches} sel={sel} setSel={setSel} multi={multi} />
+          {solved && (
+            <div className="win" role="status">
+              <h2>Solved!</h2>
+              <p>{formatTime(clock.read())}</p>
+              <button className="primary" onClick={() => setMenuOpen(true)}>
+                Next puzzle
+              </button>
+            </div>
+          )}
+        </div>
+
+        <Controls
+          mode={mode}
+          setMode={setMode}
+          onPress={(n) => press(n)}
+          remaining={remaining}
+          multi={multi}
+          setMulti={setMulti}
+          canUndo={game.past.length > 0}
+          canRedo={game.future.length > 0}
+          onUndo={() => dispatch({ type: 'undo' })}
+          onRedo={() => dispatch({ type: 'redo' })}
+          onErase={erase}
+          onCheck={check}
+        />
+      </main>
+
+      {toast && <div className="toast" role="status">{toast}</div>}
+
+      <Menu
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        settings={settings}
+        updateSettings={updateSettings}
+        onLoad={startPuzzle}
+        onRestart={restart}
+        solves={solves}
+        busy={busy}
+        onGenerate={generateNew}
+      />
+    </div>
+  );
+}

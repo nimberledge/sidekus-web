@@ -1,0 +1,74 @@
+import { COLOR_COUNT } from '../lib/game.js';
+
+const MODE_TABS = [
+  { id: 'digit', label: 'Digit' },
+  { id: 'top', label: 'Top' },
+  { id: 'center', label: 'Center' },
+  { id: 'bottom', label: 'Bottom' },
+  { id: 'color', label: 'Color' },
+];
+
+export default function Controls({
+  mode,
+  setMode,
+  onPress,
+  remaining,
+  multi,
+  setMulti,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  onErase,
+  onCheck,
+}) {
+  const nums = Array.from({ length: COLOR_COUNT }, (_, k) => k + 1);
+  return (
+    <div className="controls">
+      <div className="modes" role="tablist" aria-label="Entry mode">
+        {MODE_TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={mode === t.id}
+            className={`mode mode-${t.id}${mode === t.id ? ' on' : ''}`}
+            onClick={() => setMode(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className={`pad pad-${mode}`}>
+        {nums.map((n) =>
+          mode === 'color' ? (
+            <button key={n} className={`key swatch col${n}`} aria-label={`Colour ${n}`} onClick={() => onPress(n)} />
+          ) : (
+            <button
+              key={n}
+              className={`key${mode === 'digit' && remaining[n] <= 0 ? ' done' : ''}`}
+              onClick={() => onPress(n)}
+            >
+              {n}
+              {mode === 'digit' && remaining[n] > 0 && remaining[n] < 9 && <i>{remaining[n]}</i>}
+            </button>
+          ),
+        )}
+      </div>
+
+      <div className="actions">
+        <button onClick={onUndo} disabled={!canUndo}>
+          Undo
+        </button>
+        <button onClick={onRedo} disabled={!canRedo}>
+          Redo
+        </button>
+        <button onClick={onErase}>Erase</button>
+        <button className={multi ? 'on' : ''} aria-pressed={multi} onClick={() => setMulti(!multi)}>
+          Multi
+        </button>
+        <button onClick={onCheck}>Check</button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,179 @@
+import { useMemo, useState } from 'react';
+import { DIFFICULTIES, NYT, STARTER } from '../lib/library.js';
+import { parsePuzzle } from '../lib/puzzle.js';
+import { countSolutions } from '../lib/solver.js';
+import { formatTime } from '../lib/puzzle.js';
+
+const TABS = ['New', 'Library', 'Stats', 'Settings'];
+const NYT_PAGE = 40;
+
+function Toggle({ label, hint, value, onChange }) {
+  return (
+    <label className="row toggle">
+      <span>
+        {label}
+        {hint && <small>{hint}</small>}
+      </span>
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+}
+
+export default function Menu({ open, onClose, settings, updateSettings, onLoad, onRestart, solves, busy, onGenerate }) {
+  const [tab, setTab] = useState('New');
+  const [pasted, setPasted] = useState('');
+  const [error, setError] = useState('');
+  const [nytShown, setNytShown] = useState(NYT_PAGE);
+
+  const solvedIds = useMemo(() => new Set(solves.map((s) => s.id)), [solves]);
+
+  if (!open) return null;
+
+  const playPasted = () => {
+    const puzzle = parsePuzzle(pasted);
+    if (!puzzle) {
+      setError('Need exactly 81 cells: digits 1-9, with . or 0 for blanks.');
+      return;
+    }
+    const n = countSolutions(Array.from(puzzle, Number), 2);
+    if (n === 0) {
+      setError('That puzzle has no solution - check for a typo.');
+      return;
+    }
+    setError('');
+    setPasted('');
+    onLoad({ id: `paste-${Date.now()}`, name: n > 1 ? 'Pasted (multiple solutions)' : 'Pasted puzzle', puzzle });
+  };
+
+  const list = (items, limit) =>
+    items.slice(0, limit).map((p) => (
+      <button key={p.id} className="row pick" onClick={() => onLoad(p)}>
+        <span>{p.name}</span>
+        {solvedIds.has(p.id) && <b className="tick">solved</b>}
+      </button>
+    ));
+
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-head">
+          <div className="tabs">
+            {TABS.map((t) => (
+              <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+          <button className="close" onClick={onClose} aria-label="Close menu">
+            ✕
+          </button>
+        </div>
+
+        <div className="sheet-body">
+          {tab === 'New' && (
+            <>
+              <h3>Random puzzle</h3>
+              <div className="grid-btns">
+                {DIFFICULTIES.map((d) => (
+                  <button key={d.label} disabled={busy} onClick={() => onGenerate(d)}>
+                    {d.label}
+                    <small>~{d.clues} clues</small>
+                  </button>
+                ))}
+              </div>
+              {busy && <p className="muted">Generating…</p>}
+
+              <h3>Paste your own</h3>
+              <textarea
+                value={pasted}
+                onChange={(e) => setPasted(e.target.value)}
+                placeholder={'27..138..\n8..2.439.\n...'}
+                rows={5}
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+              />
+              {error && <p className="error">{error}</p>}
+              <button className="primary" onClick={playPasted} disabled={!pasted.trim()}>
+                Play
+              </button>
+
+              <h3>This puzzle</h3>
+              <button onClick={onRestart}>Restart from the beginning</button>
+            </>
+          )}
+
+          {tab === 'Library' && (
+            <>
+              <h3>Starter puzzles</h3>
+              {list(STARTER, STARTER.length)}
+              {NYT.length > 0 && (
+                <>
+                  <h3>NYT Hard archive ({NYT.length})</h3>
+                  {list(NYT, nytShown)}
+                  {nytShown < NYT.length && (
+                    <button onClick={() => setNytShown((n) => n + NYT_PAGE)}>Show more</button>
+                  )}
+                </>
+              )}
+            </>
+          )}
+
+          {tab === 'Stats' && (
+            <>
+              <h3>Solves ({solves.length})</h3>
+              {solves.length === 0 && <p className="muted">Nothing yet - finish a puzzle and it shows up here.</p>}
+              {solves.slice(0, 50).map((s, k) => (
+                <div className="row" key={`${s.id}-${s.date}-${k}`}>
+                  <span>
+                    {s.name}
+                    <small>{new Date(s.date).toLocaleDateString()}</small>
+                  </span>
+                  <b>{formatTime(s.ms)}</b>
+                </div>
+              ))}
+            </>
+          )}
+
+          {tab === 'Settings' && (
+            <>
+              <h3>Theme</h3>
+              <div className="seg">
+                {['system', 'light', 'dark'].map((t) => (
+                  <button key={t} className={settings.theme === t ? 'on' : ''} onClick={() => updateSettings({ theme: t })}>
+                    {t[0].toUpperCase() + t.slice(1)}
+                  </button>
+                ))}
+              </div>
+              <h3>Assists</h3>
+              <Toggle
+                label="Show repeats"
+                hint="Turn digits red when they clash in a row, column or box"
+                value={settings.showConflicts}
+                onChange={(v) => updateSettings({ showConflicts: v })}
+              />
+              <Toggle
+                label="Highlight matching digits"
+                hint="Tint every copy of the selected digit"
+                value={settings.highlightMatches}
+                onChange={(v) => updateSettings({ highlightMatches: v })}
+              />
+              <Toggle
+                label="Auto-remove pencil marks"
+                hint="Placing a digit clears it from peers' marks"
+                value={settings.autoRemove}
+                onChange={(v) => updateSettings({ autoRemove: v })}
+              />
+              <h3>Keyboard</h3>
+              <p className="muted">
+                1-9 enter in the current mode · Shift+digit top · Alt+digit center · Alt+Shift+digit bottom · Space
+                cycles mode · Backspace erases · arrows move (Shift extends) · Ctrl+Z / Ctrl+Y undo / redo · Ctrl+click
+                multi-select
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
