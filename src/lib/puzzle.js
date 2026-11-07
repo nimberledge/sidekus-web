@@ -34,8 +34,13 @@ export const PEERS = Array.from({ length: CELLS }, (_, i) => {
  */
 export function parsePuzzle(text) {
   if (typeof text !== 'string') return null;
+  // .sdk files carry `#S...` / `#B13-05-2023` header lines whose digits must not count as cells.
+  const body = text
+    .split(/\r?\n/)
+    .filter((line) => !line.trimStart().startsWith('#'))
+    .join('\n');
   let out = '';
-  for (const ch of text) {
+  for (const ch of body) {
     if (ch >= '1' && ch <= '9') out += ch;
     else if (ch === '0' || ch === '.' || ch === '_') out += '0';
   }

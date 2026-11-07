@@ -19,7 +19,7 @@ function Toggle({ label, hint, value, onChange }) {
   );
 }
 
-export default function Menu({ open, onClose, settings, updateSettings, onLoad, onRestart, solves, busy, onGenerate }) {
+export default function Menu({ open, onClose, settings, updateSettings, onLoad, onRestart, solves, inProgress, busy, onGenerate }) {
   const [tab, setTab] = useState('New');
   const [pasted, setPasted] = useState('');
   const [error, setError] = useState('');
@@ -49,7 +49,11 @@ export default function Menu({ open, onClose, settings, updateSettings, onLoad, 
     items.slice(0, limit).map((p) => (
       <button key={p.id} className="row pick" onClick={() => onLoad(p)}>
         <span>{p.name}</span>
-        {solvedIds.has(p.id) && <b className="tick">solved</b>}
+        {solvedIds.has(p.id) ? (
+          <b className="tick">solved</b>
+        ) : (
+          inProgress.has(p.id) && <b className="tick prog">in progress</b>
+        )}
       </button>
     ));
 

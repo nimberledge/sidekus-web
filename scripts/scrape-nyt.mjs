@@ -21,10 +21,14 @@ if (!res.ok) throw new Error(`NYT responded ${res.status} ${res.statusText}`);
 const entry = toEntry(extractGameData(await res.text()).hard);
 const existing = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : [];
 
-if (existing.some((p) => p.id === entry.id)) {
+const have = existing.find((p) => p.id === entry.id);
+if (have?.puzzle === entry.puzzle) {
   console.log(`${entry.id} already present, nothing to do`);
 } else {
-  const merged = [entry, ...existing].sort((a, b) => (a.id < b.id ? 1 : -1)); // newest first
+  // NYT's own print_date is authoritative, so if a backfilled entry for this date held a different
+  // puzzle (the archive's dates were scrape dates, not print dates), replace it.
+  if (have) console.log(`replacing ${entry.id}: the stored puzzle differed from NYT's`);
+  const merged = [entry, ...existing.filter((p) => p.id !== entry.id)].sort((a, b) => (a.id < b.id ? 1 : -1));
   writeFileSync(OUT, `${JSON.stringify(merged, null, 1)}\n`);
-  console.log(`added ${entry.id} (${entry.name}); ${merged.length} total`);
+  console.log(`${have ? 'updated' : 'added'} ${entry.id} (${entry.name}); ${merged.length} total`);
 }

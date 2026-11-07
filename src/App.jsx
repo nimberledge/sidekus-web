@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import Board from './components/Board.jsx';
 import Controls from './components/Controls.jsx';
 import Menu from './components/Menu.jsx';
-import { gameReducer, newGame, sanitizeState, MODES } from './lib/game.js';
-import { DEFAULT_PUZZLE } from './lib/library.js';
+import { gameReducer, hasProgress, newGame, sanitizeState, MODES } from './lib/game.js';
+import { DEFAULT_PUZZLE, NYT } from './lib/library.js';
 import { findConflicts, formatTime, isFilled, isSolved, maskHas } from './lib/puzzle.js';
 import { generate } from './lib/solver.js';
 import { load, save } from './lib/storage.js';
@@ -38,6 +38,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [solves, setSolves] = useState(() => load('solves', []));
+  const [dismissed, setDismissed] = useState(() => load('dismissed', []));
 
   const { vals } = game.present;
   const solved = isSolved(vals);
@@ -45,11 +46,25 @@ export default function App() {
   const clock = useStopwatch(session.ms, visible && !solved && !menuOpen);
   const recorded = useRef(solved); // a puzzle restored already-solved must not log a second time
 
+  // Offer the newest NYT puzzle unless we're on it, solved it, or waved it away.
+  const latest = NYT[0];
+  const showBanner =
+    !!latest && meta.id !== latest.id && !dismissed.includes(latest.id) && !solves.some((s) => s.id === latest.id);
+  // meta.id is a dependency on purpose: switching puzzles is what changes what's parked in 'games'.
+  const latestInProgress = useMemo(() => !!latest && latest.id in load('games', {}), [latest, meta.id]);
+  const inProgress = useMemo(() => {
+    if (!menuOpen) return new Set();
+    const ids = new Set(Object.keys(load('games', {})));
+    if (!solved && hasProgress(game.present, meta.puzzle)) ids.add(meta.id);
+    return ids;
+  }, [menuOpen, solved, game.present, meta]);
+
   // --- persistence -----------------------------------------------------------
   useEffect(() => {
     save('current', { meta, present: game.present, ms: clock.read() });
   }, [meta, game.present, clock.tick, clock]);
   useEffect(() => save('solves', solves), [solves]);
+  useEffect(() => save('dismissed', dismissed), [dismissed]);
 
   // --- toast -----------------------------------------------------------------
   useEffect(() => {
@@ -109,14 +124,29 @@ export default function App() {
 
   const startPuzzle = useCallback(
     (p) => {
+      if (p.id === meta.id) {
+        setMenuOpen(false); // already on it: don't wipe the board
+        return;
+      }
+      // Park the puzzle we're leaving, and pick up where we left off if we've been here before.
+      const games = load('games', {});
+      if (hasProgress(game.present, meta.puzzle)) {
+        games[meta.id] = { present: game.present, ms: clock.read(), t: Date.now() };
+      }
+      const saved = games[p.id];
+      delete games[p.id];
+      const recent = Object.entries(games).sort((a, b) => b[1].t - a[1].t).slice(0, 40);
+      save('games', Object.fromEntries(recent));
+
+      const present = saved ? sanitizeState(saved.present, p.puzzle) : null;
       setMeta({ id: p.id, name: p.name, puzzle: p.puzzle });
-      dispatch({ type: 'load', puzzle: p.puzzle, present: null });
-      clock.set(0);
-      recorded.current = false;
+      dispatch({ type: 'load', puzzle: p.puzzle, present });
+      clock.set(saved && Number.isFinite(saved.ms) ? saved.ms : 0);
+      recorded.current = present ? isSolved(present.vals) : false;
       setSel([]);
       setMenuOpen(false);
     },
-    [clock],
+    [clock, meta, game.present],
   );
 
   const generateNew = useCallback(
@@ -201,7 +231,7 @@ export default function App() {
   }, [menuOpen, press, erase, sel]);
 
   return (
-    <div className="app">
+    <div className={`app${showBanner ? ' has-banner' : ''}`}>
       <header className="top">
         <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label="Open menu">
           ☰
@@ -213,6 +243,18 @@ export default function App() {
           {formatTime(clock.read())}
         </div>
       </header>
+
+      {showBanner && (
+        <div className="banner" role="status">
+          <span>Latest NYT Hard · {latest.name}</span>
+          <button className="primary" onClick={() => startPuzzle(latest)}>
+            {latestInProgress ? 'Resume' : 'Play'}
+          </button>
+          <button className="x" aria-label="Dismiss" onClick={() => setDismissed((d) => [...d, latest.id].slice(-30))}>
+            ✕
+          </button>
+        </div>
+      )}
 
       <main className="stage">
         <div className="board-wrap">
@@ -254,6 +296,7 @@ export default function App() {
         onLoad={startPuzzle}
         onRestart={restart}
         solves={solves}
+        inProgress={inProgress}
         busy={busy}
         onGenerate={generateNew}
       />

@@ -130,7 +130,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
   display: block;
   width: 100%;
   /* Never let the board squeeze the controls off a short screen. */
-  max-height: calc(100dvh - 330px);
+  max-height: calc(100dvh - 330px - var(--extra, 0px));
   margin: 0 auto;
   aspect-ratio: 1;
   touch-action: none; /* drag-select must not scroll the page */
@@ -226,5 +226,16 @@ textarea {
 
 @media (max-height: 640px) {
   .key { height: 44px; }
-  .board { max-height: calc(100dvh - 290px); }
+  .board { max-height: calc(100dvh - 290px - var(--extra, 0px)); }
 }
+
+/* ---------- "latest puzzle" banner ---------- */
+.has-banner { --extra: 46px; }
+.banner {
+  display: flex; align-items: center; gap: 8px; margin: 0 10px 2px; padding: 5px 5px 5px 14px;
+  background: var(--surface); border-radius: 12px; font-size: 14px;
+}
+.banner span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.banner button { padding: 7px 16px; }
+.banner button.x { padding: 7px 11px; background: transparent; color: var(--muted); }
+.tick.prog { color: var(--accent); }

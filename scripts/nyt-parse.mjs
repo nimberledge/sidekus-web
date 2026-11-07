@@ -33,9 +33,26 @@ export function toEntry(hard) {
   const published = Array.from(hard.puzzle_data.solution).join('');
   if (solve(grid).join('') !== published) throw new Error("our solution doesn't match NYT's published solution");
 
-  return {
-    id: `nyt-hard-${date[0]}`,
-    name: `${MONTHS[+date[2] - 1]} ${+date[3]}, ${date[1]}`,
-    puzzle,
-  };
+  return makeEntry(date[1], date[2], date[3], puzzle);
+}
+
+const makeEntry = (y, m, d, puzzle) => ({
+  id: `nyt-hard-${y}-${m}-${d}`,
+  name: `${MONTHS[+m - 1]} ${+d}, ${y}`,
+  puzzle,
+});
+
+/**
+ * Turns an archived `nyt-hard-YYYY-MM-DD.sdk` file (puzzle only, no published
+ * solution) into a library entry. Returns null for files that aren't puzzle
+ * files; throws if a puzzle file is malformed or doesn't have exactly one solution.
+ */
+export function entryFromSdk(filename, text) {
+  const m = /^nyt-hard-(\d{4})-(\d{2})-(\d{2})\.sdk$/.exec(filename);
+  if (!m) return null;
+  const puzzle = parsePuzzle(text);
+  if (!puzzle) throw new Error('not 81 cells');
+  const n = countSolutions(Array.from(puzzle, Number), 2);
+  if (n !== 1) throw new Error(n === 0 ? 'no solution' : 'multiple solutions');
+  return makeEntry(m[1], m[2], m[3], puzzle);
 }

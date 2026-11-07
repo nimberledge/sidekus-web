@@ -138,3 +138,12 @@ export function gameReducer(game, action) {
       return game;
   }
 }
+
+/** True once the player has changed anything: a digit, a pencil mark or a colour. */
+export function hasProgress(state, puzzle) {
+  for (let i = 0; i < CELLS; i++) {
+    if (state.vals[i] !== Number(puzzle[i])) return true;
+    for (const k of [...MARK_KINDS, 'color']) if (state[k][i]) return true;
+  }
+  return false;
+}

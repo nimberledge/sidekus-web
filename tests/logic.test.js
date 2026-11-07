@@ -175,3 +175,8 @@ test('sanitizeState rejects corrupt or tampered saves', () => {
   huge.top[2] = 0xffff;
   assert.deepEqual(sanitizeState(huge, puzzle), ok);
 });
+
+test('parsePuzzle ignores .sdk header lines (their digits are not cells)', () => {
+  const sdk = `#SNew York Times\r\n#B13-05-2023\r\n${EXAMPLE.replaceAll('\n', '\r\n')}`;
+  assert.equal(parsePuzzle(sdk), parsePuzzle(EXAMPLE));
+});

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractGameData, toEntry } from '../scripts/nyt-parse.mjs';
+import { entryFromSdk, extractGameData, toEntry } from '../scripts/nyt-parse.mjs';
 import { parsePuzzle } from '../src/lib/puzzle.js';
 import { solve } from '../src/lib/solver.js';
 
@@ -45,4 +45,20 @@ test('toEntry rejects malformed input', () => {
   assert.throws(() => toEntry(hard({ print_date: 'yesterday' })), /print_date/);
   assert.throws(() => toEntry(hard({ puzzle_data: { puzzle: cells.slice(1), solution } })), /81 cells/);
   assert.throws(() => toEntry(hard({ puzzle_data: { puzzle: new Array(81).fill(0), solution } })), /multiple/);
+});
+
+test('entryFromSdk reads archived files and skips non-puzzle files', () => {
+  const text = PUZZLE.replace(/(.{9})/g, '$1\n');
+  assert.deepEqual(entryFromSdk('nyt-hard-2023-05-13.sdk', text), {
+    id: 'nyt-hard-2023-05-13',
+    name: 'May 13, 2023',
+    puzzle: PUZZLE,
+  });
+  assert.equal(entryFromSdk('README.md', text), null);
+  assert.equal(entryFromSdk('copy_all.sh', 'echo hi'), null);
+});
+
+test('entryFromSdk rejects broken puzzle files', () => {
+  assert.throws(() => entryFromSdk('nyt-hard-2023-05-13.sdk', '123'), /81 cells/);
+  assert.throws(() => entryFromSdk('nyt-hard-2023-05-13.sdk', '0'.repeat(81)), /multiple/);
 });

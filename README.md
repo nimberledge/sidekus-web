@@ -21,6 +21,7 @@ npm run build      # static site in dist/
 - Menu: random puzzles (generated with a unique solution), paste your own (81 cells, `.` or `0` for blank), puzzle library, solve history, settings.
 - Settings: light / dark / system theme, show repeats, highlight matching digits, auto-remove pencil marks.
 - Progress, timer, settings and solve history are saved in `localStorage`.
+- Opening the app on a new day shows a banner offering the latest NYT puzzle. Each puzzle keeps its own progress and timer (the 40 most recent are parked in `localStorage`), so switching never loses a half-finished grid.
 
 Desktop keys: `1-9` in the current mode, `Shift+digit` top, `Alt+digit` center, `Alt+Shift+digit` bottom, `Space` cycles mode, `Backspace` erase, arrows move (Shift extends), `Ctrl+Z` / `Ctrl+Y` undo / redo.
 
@@ -35,7 +36,8 @@ Desktop keys: `1-9` in the current mode, `Shift+digit` top, `Alt+digit` center, 
 `node scripts/build-puzzles.mjs [path/to/sidekus/data]` rebuilds the libraries from the original `data/` folder and checks every puzzle has exactly one solution.
 
 - `src/data/starter.json` ships with the app.
-- `src/data/nyt-daily.json` is appended to every day by the `Scrape NYT Hard` GitHub Action (`scripts/scrape-nyt.mjs`, scheduled 06:17 UTC, also runnable by hand from the Actions tab). Each puzzle is checked for a unique solution that matches NYT's own before it is saved. The newest entry is the default puzzle on a fresh install.
+- `src/data/nyt-daily.json` is appended to every day by the `Scrape NYT Hard` GitHub Action (`scripts/scrape-nyt.mjs`, scheduled 06:17 and 18:17 UTC, also runnable by hand from the Actions tab). Each puzzle is checked for a unique solution that matches NYT's own before it is saved. The newest entry is the default puzzle on a fresh install.
+- The history in `nyt-daily.json` (2023-05-13 onward) was backfilled with `node scripts/backfill-nyt.mjs <folder>` from [Abbe98/nyt-sudoku-scraper](https://github.com/Abbe98/nyt-sudoku-scraper). Every dated puzzle is kept, even though NYT re-serves puzzles: 482 of the 1,273 repeat an earlier date's puzzle (Tuesday repeats Monday almost every week; others come back months later). Dates in that archive were scrape dates, so a few can be a day off; the daily scraper uses NYT's own `print_date`, replaces a stored entry if NYT disagrees, and is authoritative from here on.
 - `src/data/nyt.json` is an optional local back-catalogue (the older scraped archive). It is **gitignored**, so it is not pushed or deployed unless you remove that line in `.gitignore`. The app works without it.
 
 ## Deploying (Vercel)
