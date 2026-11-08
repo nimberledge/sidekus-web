@@ -19,6 +19,8 @@ const res = await fetch(URL, {
 if (!res.ok) throw new Error(`NYT responded ${res.status} ${res.statusText}`);
 
 const entry = toEntry(extractGameData(await res.text()).hard);
+// Say what NYT served, so a "nothing to do" run in the Actions log can be told apart from a stale page.
+console.log(`NYT served ${entry.id} (HTTP ${res.status}) at ${new Date().toISOString()}`);
 const existing = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : [];
 
 const have = existing.find((p) => p.id === entry.id);
