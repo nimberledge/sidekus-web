@@ -2,7 +2,7 @@
 import { PEERS } from '../puzzle.js';
 import {
   ALL, ALL_UNITS, BOX_UNITS, ROW_UNITS, COL_UNITS, CELL_UNITS,
-  bit, popcount, lowestDigit, digitsOf, cellName, unitName, list,
+  bit, popcount, lowestDigit, digitsOf, cellName, unitName, list, capitalize,
   emptyCells, cellsWith, hasPlaced, blockers,
 } from './state.js';
 
@@ -31,7 +31,7 @@ export function fullHouse(state) {
     return placement('full-house', 'Full House', 10, cell, digit, {
       houses: [u],
       why:
-        `${unitName(u)} has only one empty cell left, ${cellName(cell)}. ` +
+        `${capitalize(unitName(u))} has only one empty cell left, ${cellName(cell)}. ` +
         `The only digit ${unitName(u)} is missing is ${digit}, so ${cellName(cell)} must be ${digit}.`,
     });
   }

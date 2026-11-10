@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import Board from './components/Board.jsx';
 import Controls from './components/Controls.jsx';
+import HintBar from './components/HintBar.jsx';
 import Menu from './components/Menu.jsx';
 import { gameReducer, hasProgress, newGame, sanitizeState, MARK_KINDS } from './lib/game.js';
+import { HINT_MESSAGES, advanceHint, computeHint, hintOverlay } from './lib/hint.js';
 import { effectiveMode, nextMode } from './lib/modes.js';
 import { DEFAULT_PUZZLE } from './lib/library.js';
 import { findConflicts, formatTime, isFilled, isSolved, maskHas } from './lib/puzzle.js';
@@ -41,6 +43,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
+  const [hint, setHint] = useState(null); // { step, state, n, level } while a hint is showing
   const [solves, setSolves] = useState(() => load('solves', []));
   const [dismissed, setDismissed] = useState(() => load('dismissed', []));
 
@@ -182,6 +185,27 @@ export default function App() {
     return setToast('Hmm, something is off.');
   }, [solved, vals]);
 
+  // --- hints ------------------------------------------------------------------
+  // One button, three presses: highlight -> explain -> assume that step is done and show the next.
+  const onHint = useCallback(() => {
+    if (solved) return setToast('Solved!');
+    if (!hint) {
+      const h = computeHint(vals);
+      if (!h.ok) return setToast(HINT_MESSAGES[h.reason]);
+      return setHint({ ...h, level: 1 });
+    }
+    if (hint.level === 1) return setHint({ ...hint, level: 2 });
+    const next = advanceHint(hint);
+    if (!next.ok) {
+      setToast(HINT_MESSAGES[next.reason]);
+      return setHint(null);
+    }
+    return setHint({ ...next, level: 1 });
+  }, [solved, hint, vals]);
+  // Any edit makes a hint stale, as does switching puzzle or turning hints off.
+  useEffect(() => setHint(null), [game.present, meta.id, settings.hints]);
+  const hintCells = useMemo(() => (hint ? hintOverlay(hint.step, hint.level) : NO_CONFLICTS), [hint]);
+
   // --- keyboard --------------------------------------------------------------
   useEffect(() => {
     const onKey = (e) => {
@@ -225,16 +249,23 @@ export default function App() {
         const nc = k === 'arrowleft' ? (c + 8) % 9 : k === 'arrowright' ? (c + 1) % 9 : c;
         const next = nr * 9 + nc;
         setSel(e.shiftKey || e.ctrlKey ? [...sel.filter((i) => i !== next), next] : [next]);
+      } else if (k === 'h' && settings.hints && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        onHint();
       } else if (k === 'escape') {
+        setHint(null);
         setSel([]);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [menuOpen, press, erase, sel, modes]);
+  }, [menuOpen, press, erase, sel, modes, onHint, settings.hints]);
 
   return (
-    <div className={`app${showBanner ? ' has-banner' : ''}`}>
+    <div
+      className={`app${showBanner ? ' has-banner' : ''}`}
+      style={hint ? { '--extra': `${(showBanner ? 46 : 0) + (hint.level === 1 ? 58 : 132)}px` } : undefined}
+    >
       <header className="top">
         <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label="Open menu">
           ☰
@@ -261,7 +292,16 @@ export default function App() {
 
       <main className="stage">
         <div className="board-wrap">
-          <Board state={game.present} given={game.given} conflicts={conflicts} matches={matches} sel={sel} setSel={setSel} multi={multi} />
+          <Board state={game.present} given={game.given} conflicts={conflicts} matches={matches} hint={hintCells} sel={sel} setSel={setSel} multi={multi} />
+          {hint && (
+            <HintBar
+              hint={hint}
+              onWhy={() => setHint({ ...hint, level: 2 })}
+              onNext={onHint}
+              onClose={() => setHint(null)}
+            />
+          )}
+
           {solved && (
             <div className="win" role="status">
               <h2>Solved!</h2>
@@ -287,6 +327,9 @@ export default function App() {
           onRedo={() => dispatch({ type: 'redo' })}
           onErase={erase}
           onCheck={check}
+          showHint={settings.hints}
+          hintActive={!!hint}
+          onHint={onHint}
         />
       </main>
 

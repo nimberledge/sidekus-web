@@ -23,6 +23,9 @@ export default function Controls({
   onRedo,
   onErase,
   onCheck,
+  showHint,
+  hintActive,
+  onHint,
 }) {
   const nums = Array.from({ length: COLOR_COUNT }, (_, k) => k + 1);
   const tabs = MODE_TABS.filter((t) => modes.includes(t.id));
@@ -59,7 +62,7 @@ export default function Controls({
         )}
       </div>
 
-      <div className="actions">
+      <div className="actions" style={{ '--n': showHint ? 6 : 5 }}>
         <button onClick={onUndo} disabled={!canUndo}>
           Undo
         </button>
@@ -71,6 +74,11 @@ export default function Controls({
           Multi
         </button>
         <button onClick={onCheck}>Check</button>
+        {showHint && (
+          <button className={hintActive ? 'on' : ''} aria-pressed={hintActive} onClick={onHint}>
+            Hint
+          </button>
+        )}
       </div>
     </div>
   );

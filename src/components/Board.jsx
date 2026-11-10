@@ -42,7 +42,7 @@ function MarkText({ kind, mask }) {
   );
 }
 
-const Cell = memo(function Cell({ i, val, top, center, bottom, grid, color, given, conflict, selected, match }) {
+const Cell = memo(function Cell({ i, val, top, center, bottom, grid, color, given, conflict, selected, match, hint }) {
   const x = (i % 9) * S;
   const y = ((i / 9) | 0) * S;
   return (
@@ -50,6 +50,7 @@ const Cell = memo(function Cell({ i, val, top, center, bottom, grid, color, give
       <rect className="cell-bg" width={S} height={S} />
       {color > 0 && <rect className={`col col${color}`} width={S} height={S} />}
       {match > 0 && <rect className={match === 1 ? 'match' : 'match weak'} width={S} height={S} />}
+      {hint > 0 && <rect className={`hint h${hint}`} {...(hint === 3 ? { x: 4, y: 4, width: S - 8, height: S - 8, rx: 10 } : { width: S, height: S })} />}
       {selected && <rect className="sel" width={S} height={S} />}
       {val > 0 ? (
         <text className={`d ${given ? 'given' : 'user'}${conflict ? ' bad' : ''}`} x={50} y={73} fontSize={66}>
@@ -97,7 +98,7 @@ const GRID = (() => {
   return { thin, thick };
 })();
 
-export default function Board({ state, given, conflicts, matches, sel, setSel, multi }) {
+export default function Board({ state, given, conflicts, matches, hint, sel, setSel, multi }) {
   const drag = useRef(null);
   const selSet = useMemo(() => new Set(sel), [sel]);
   const outline = useMemo(() => selectionPath(sel), [sel]);
@@ -200,6 +201,7 @@ export default function Board({ state, given, conflicts, matches, sel, setSel, m
             conflict={conflicts[i] === 1}
             selected={selSet.has(i)}
             match={matches[i]}
+            hint={hint[i]}
           />
         ))}
         <path className="grid thin" d={GRID.thin} />

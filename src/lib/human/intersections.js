@@ -1,5 +1,5 @@
 // Locked candidates: Pointing (box -> line) and Claiming (line -> box).
-import { BOX_UNITS, ROW_UNITS, COL_UNITS, CELL_UNITS, cellList, unitName, cellsWith } from './state.js';
+import { BOX_UNITS, ROW_UNITS, COL_UNITS, CELL_UNITS, capitalize, cellList, unitName, cellsWith } from './state.js';
 
 const LINES = [...ROW_UNITS, ...COL_UNITS];
 
@@ -25,7 +25,7 @@ function locked(state, kind, rating) {
         const why =
           kind === 'pointing'
             ? `In ${unitName(source)}, ${d} can only go in ${cellList(spots)}, which all lie in ${unitName(target)}. ` +
-              `${unitName(source)} needs a ${d} and it has to be in one of those cells, so ${unitName(target)}'s ` +
+              `${capitalize(unitName(source))} needs a ${d} and it has to be in one of those cells, so ${unitName(target)}'s ` +
               `${d} is spoken for: no other cell in ${unitName(target)} can be ${d}.`
             : `In ${unitName(source)}, ${d} can only go in ${cellList(spots)}, which all lie in ${unitName(target)}. ` +
               `So ${unitName(source)}'s ${d} will be inside ${unitName(target)}, which means ${unitName(target)}'s ` +

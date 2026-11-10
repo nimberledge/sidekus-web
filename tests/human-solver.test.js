@@ -65,6 +65,7 @@ test('every step explains itself', () => {
     assert.ok(step.summary && step.why && step.name, `${step.id} lacks text`);
     assert.ok(step.placements.length + step.eliminations.length > 0, `${step.id} does nothing`);
     assert.doesNotMatch(step.why, /\bundefined\b|NaN/, step.why);
+    assert.doesNotMatch(step.why, /(^|[.?!] )(row|column|box) \d/, `sentence starts with a lowercase house name: ${step.why}`);
   }
 });
 

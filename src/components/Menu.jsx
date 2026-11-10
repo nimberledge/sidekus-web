@@ -218,6 +218,12 @@ export default function Menu({ open, onClose, settings, updateSettings, onLoad, 
                 onChange={(v) => updateSettings({ highlightMatches: v })}
               />
               <Toggle
+                label="Hint button"
+                hint="Points at where to look for the next logical step"
+                value={settings.hints}
+                onChange={(v) => updateSettings({ hints: v })}
+              />
+              <Toggle
                 label="Auto-remove pencil marks"
                 hint="Placing a digit clears it from peers' marks"
                 value={settings.autoRemove}
@@ -225,7 +231,7 @@ export default function Menu({ open, onClose, settings, updateSettings, onLoad, 
               />
               <h3>Keyboard</h3>
               <p className="muted">
-                1-9 enter in the current mode · Shift+digit top · Alt+digit center · Alt+Shift+digit bottom · Space
+                1-9 enter in the current mode · Shift+digit top · Alt+digit center · Alt+Shift+digit bottom · H hint · Space
                 cycles mode (hidden ones are skipped) · Backspace erases · arrows move (Shift extends) · Ctrl+Z / Ctrl+Y undo / redo · Ctrl+click
                 multi-select
               </p>

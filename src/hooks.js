@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   showConflicts: true, // tint digits that repeat in a row/column/box
   highlightMatches: true, // highlight every copy of the selected digit
   autoRemove: false, // placing a digit strips it from peers' pencil marks
+  hints: true, // show the Hint button (points at the next logical step)
   modes: [...MODES], // entry modes shown on the mode bar (Digit is always on, plus at least one pencil-mark kind)
 };
 
