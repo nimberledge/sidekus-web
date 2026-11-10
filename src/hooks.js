@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { load, save } from './lib/storage.js';
 import { MODES } from './lib/game.js';
 import { sanitizeModes } from './lib/modes.js';
+import { NYT_BUNDLED } from './lib/library.js';
+import { extrasOver, fetchRemoteNyt, isEntry, mergeNyt } from './lib/nytsync.js';
 
 export const DEFAULT_SETTINGS = {
   theme: 'system', // 'system' | 'light' | 'dark'
@@ -50,6 +52,61 @@ export function usePageVisible() {
     return () => document.removeEventListener('visibilitychange', on);
   }, []);
   return visible;
+}
+
+const AUTO_SYNC_MS = 30 * 60 * 1000; // don't re-fetch on every app switch
+
+/**
+ * The NYT library: what's bundled in this build plus whatever the last network sync found.
+ * Syncs by itself on launch and whenever the app comes back to the foreground (at most every 30
+ * minutes), and `sync()` forces it. The synced extras are cached, so they survive offline launches.
+ */
+export function useNytLibrary() {
+  const [cache, setCache] = useState(() => {
+    const c = load('nytSync', null);
+    return { extra: Array.isArray(c?.extra) ? c.extra.filter(isEntry) : [], at: Number.isFinite(c?.at) ? c.at : null };
+  });
+  const [status, setStatus] = useState({ state: 'idle', message: '' }); // idle | syncing | ok | error
+  const nyt = useMemo(() => mergeNyt(NYT_BUNDLED, cache.extra), [cache.extra]);
+
+  const nytRef = useRef(nyt);
+  const atRef = useRef(cache.at);
+  const inFlight = useRef(false);
+  useEffect(() => {
+    nytRef.current = nyt;
+  }, [nyt]);
+
+  const sync = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setStatus({ state: 'syncing', message: '' });
+    try {
+      const remote = await fetchRemoteNyt();
+      const known = new Set(nytRef.current.map((p) => p.id));
+      const added = remote.filter((p) => !known.has(p.id)).length;
+      const extra = extrasOver(NYT_BUNDLED, remote);
+      const at = Date.now();
+      atRef.current = at;
+      save('nytSync', { extra, at });
+      setCache({ extra, at });
+      setStatus({ state: 'ok', message: added ? `${added} new puzzle${added === 1 ? '' : 's'}` : 'Already up to date' });
+    } catch {
+      setStatus({ state: 'error', message: navigator.onLine === false ? "You're offline" : "Couldn't reach the server" });
+    } finally {
+      inFlight.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    const maybeSync = () => {
+      if (!document.hidden && (atRef.current == null || Date.now() - atRef.current > AUTO_SYNC_MS)) sync();
+    };
+    maybeSync();
+    document.addEventListener('visibilitychange', maybeSync);
+    return () => document.removeEventListener('visibilitychange', maybeSync);
+  }, [sync]);
+
+  return { nyt, syncedAt: cache.at, status, sync };
 }
 
 /**

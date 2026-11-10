@@ -4,11 +4,11 @@ import Controls from './components/Controls.jsx';
 import Menu from './components/Menu.jsx';
 import { gameReducer, hasProgress, newGame, sanitizeState, MARK_KINDS } from './lib/game.js';
 import { effectiveMode, nextMode } from './lib/modes.js';
-import { DEFAULT_PUZZLE, NYT } from './lib/library.js';
+import { DEFAULT_PUZZLE } from './lib/library.js';
 import { findConflicts, formatTime, isFilled, isSolved, maskHas } from './lib/puzzle.js';
 import { generate } from './lib/solver.js';
 import { load, save } from './lib/storage.js';
-import { usePageVisible, useSettings, useStopwatch, useTheme } from './hooks.js';
+import { useNytLibrary, usePageVisible, useSettings, useStopwatch, useTheme } from './hooks.js';
 
 const DIGIT_CODE = /^(?:Digit|Numpad)([1-9])$/;
 const NO_CONFLICTS = new Uint8Array(81);
@@ -28,6 +28,7 @@ function initialSession() {
 export default function App() {
   const [settings, updateSettings] = useSettings();
   useTheme(settings.theme);
+  const { nyt, syncedAt, status: syncStatus, sync } = useNytLibrary();
 
   const [session] = useState(initialSession);
   const [meta, setMeta] = useState(session.meta);
@@ -50,7 +51,7 @@ export default function App() {
   const recorded = useRef(solved); // a puzzle restored already-solved must not log a second time
 
   // Offer the newest NYT puzzle unless we're on it, solved it, or waved it away.
-  const latest = NYT[0];
+  const latest = nyt[0];
   const showBanner =
     !!latest && meta.id !== latest.id && !dismissed.includes(latest.id) && !solves.some((s) => s.id === latest.id);
   // meta.id is a dependency on purpose: switching puzzles is what changes what's parked in 'games'.
@@ -302,6 +303,10 @@ export default function App() {
         inProgress={inProgress}
         busy={busy}
         onGenerate={generateNew}
+        nyt={nyt}
+        syncedAt={syncedAt}
+        syncStatus={syncStatus}
+        onSync={sync}
       />
     </div>
   );

@@ -1,5 +1,6 @@
 import starter from '../data/starter.json';
 import daily from '../data/nyt-daily.json';
+import { mergeNyt } from './nytsync.js';
 
 // Two NYT sources, merged by id:
 //  - nyt-daily.json: committed, appended to by the scheduled GitHub Action.
@@ -10,13 +11,14 @@ const archive = Object.values(archiveModules)[0] ?? [];
 
 export const STARTER = starter;
 
-const byId = new Map();
-for (const p of [...archive, ...daily]) byId.set(p.id, p);
-// Ids are `nyt-hard-YYYY-MM-DD`, so a plain string sort is a date sort. Newest first.
-export const NYT = [...byId.values()].sort((a, b) => (a.id < b.id ? 1 : -1));
+/**
+ * The NYT puzzles baked into this build, newest first. The running app layers whatever it last
+ * synced from the network on top of this (see useNytLibrary in hooks.js).
+ */
+export const NYT_BUNDLED = mergeNyt(archive, daily);
 
 /** What a fresh install opens with: the latest NYT puzzle, else the first starter. */
-export const DEFAULT_PUZZLE = NYT[0] ?? STARTER[0];
+export const DEFAULT_PUZZLE = NYT_BUNDLED[0] ?? STARTER[0];
 
 export const DIFFICULTIES = [
   { label: 'Easy', clues: 38 },

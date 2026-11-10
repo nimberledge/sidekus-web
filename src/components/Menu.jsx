@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { DIFFICULTIES, NYT, STARTER } from '../lib/library.js';
+import { DIFFICULTIES, STARTER } from '../lib/library.js';
 import { parsePuzzle } from '../lib/puzzle.js';
 import { countSolutions } from '../lib/solver.js';
 import { formatTime } from '../lib/puzzle.js';
@@ -30,7 +30,16 @@ function Toggle({ label, hint, value, onChange, disabled = false }) {
   );
 }
 
-export default function Menu({ open, onClose, settings, updateSettings, onLoad, onRestart, solves, inProgress, busy, onGenerate }) {
+function syncLine(syncedAt, status, newest) {
+  if (status.state === 'syncing') return 'Syncing…';
+  const when = syncedAt
+    ? `Last synced ${new Date(syncedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`
+    : 'Not synced yet';
+  const head = status.message ? `${status.message} · ` : '';
+  return `${head}${when}${newest ? ` · newest: ${newest.name}` : ''}`;
+}
+
+export default function Menu({ open, onClose, settings, updateSettings, onLoad, onRestart, solves, inProgress, busy, onGenerate, nyt, syncedAt, syncStatus, onSync }) {
   const [tab, setTab] = useState('New');
   const [pasted, setPasted] = useState('');
   const [error, setError] = useState('');
@@ -128,13 +137,20 @@ export default function Menu({ open, onClose, settings, updateSettings, onLoad, 
 
           {tab === 'Library' && (
             <>
+              <button className="primary" onClick={onSync} disabled={syncStatus.state === 'syncing'}>
+                {syncStatus.state === 'syncing' ? 'Syncing…' : 'Sync library'}
+              </button>
+              <p className={syncStatus.state === 'error' ? 'error' : 'muted'} role="status">
+                {syncLine(syncedAt, syncStatus, nyt[0])}
+              </p>
+
               <h3>Starter puzzles</h3>
               {list(STARTER, STARTER.length)}
-              {NYT.length > 0 && (
+              {nyt.length > 0 && (
                 <>
-                  <h3>NYT Hard archive ({NYT.length})</h3>
-                  {list(NYT, nytShown)}
-                  {nytShown < NYT.length && (
+                  <h3>NYT Hard archive ({nyt.length})</h3>
+                  {list(nyt, nytShown)}
+                  {nytShown < nyt.length && (
                     <button onClick={() => setNytShown((n) => n + NYT_PAGE)}>Show more</button>
                   )}
                 </>
