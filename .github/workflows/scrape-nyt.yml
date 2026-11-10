@@ -2,9 +2,10 @@ name: Scrape NYT Hard
 
 on:
   schedule:
-    # NYT posts the next puzzle in the evening US time. Twice a day so one skipped or late
+    # NYT posts the next puzzle in the evening US time. Three times a day so one skipped or late
     # scheduled run (GitHub drops these now and then) doesn't cost a whole day. Idempotent.
-    - cron: '17 6,18 * * *'
+    # Off the hour on purpose: GitHub delays or drops runs scheduled exactly on :00 under load.
+    - cron: '17 6,8,18 * * *'
   workflow_dispatch:
 
 permissions:
