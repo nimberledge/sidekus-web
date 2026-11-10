@@ -5,11 +5,13 @@ const MODE_TABS = [
   { id: 'top', label: 'Top' },
   { id: 'center', label: 'Center' },
   { id: 'bottom', label: 'Bottom' },
+  { id: 'grid', label: 'Grid' },
   { id: 'color', label: 'Color' },
 ];
 
 export default function Controls({
   mode,
+  modes,
   setMode,
   onPress,
   remaining,
@@ -23,10 +25,11 @@ export default function Controls({
   onCheck,
 }) {
   const nums = Array.from({ length: COLOR_COUNT }, (_, k) => k + 1);
+  const tabs = MODE_TABS.filter((t) => modes.includes(t.id));
   return (
     <div className="controls">
-      <div className="modes" role="tablist" aria-label="Entry mode">
-        {MODE_TABS.map((t) => (
+      <div className="modes" role="tablist" aria-label="Entry mode" style={{ '--tabs': tabs.length }}>
+        {tabs.map((t) => (
           <button
             key={t.id}
             role="tab"

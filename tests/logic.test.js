@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parsePuzzle, findConflicts, isSolved, maskToDigits, formatTime, PEERS, UNITS } from '../src/lib/puzzle.js';
 import { countSolutions, solve, generate } from '../src/lib/solver.js';
-import { gameReducer, newGame, sanitizeState, blankState, HISTORY_LIMIT } from '../src/lib/game.js';
+import { gameReducer, hasProgress, newGame, sanitizeState, blankState, HISTORY_LIMIT } from '../src/lib/game.js';
+import { centerLayout, gridSpot } from '../src/lib/marks.js';
+import { canDisable, effectiveMode, nextMode, sanitizeModes, toggleMode } from '../src/lib/modes.js';
 
 const EXAMPLE = `27..138..
 8..2.439.
@@ -75,7 +77,8 @@ test('maskToDigits / formatTime', () => {
   assert.equal(formatTime(-5), '0:00');
 });
 
-const fresh = () => newGame(parsePuzzle(EXAMPLE));
+const PUZ = parsePuzzle(EXAMPLE);
+const fresh = () => newGame(PUZ);
 
 test('digits: place, toggle off, and givens are immutable', () => {
   let g = fresh();
@@ -179,4 +182,98 @@ test('sanitizeState rejects corrupt or tampered saves', () => {
 test('parsePuzzle ignores .sdk header lines (their digits are not cells)', () => {
   const sdk = `#SNew York Times\r\n#B13-05-2023\r\n${EXAMPLE.replaceAll('\n', '\r\n')}`;
   assert.equal(parsePuzzle(sdk), parsePuzzle(EXAMPLE));
+});
+
+// ---- Grid (NYT-style) marks ---------------------------------------------------
+
+test('grid marks are their own layer: they toggle, survive other kinds, erase and auto-remove', () => {
+  let g = fresh();
+  g = gameReducer(g, { type: 'mark', sel: [2], d: 7, kind: 'grid' });
+  assert.equal(g.present.grid[2], 64);
+  g = gameReducer(g, { type: 'mark', sel: [2], d: 4, kind: 'center' });
+  assert.equal(g.present.grid[2], 64, 'other kinds do not touch the grid layer');
+  g = gameReducer(g, { type: 'mark', sel: [2], d: 7, kind: 'grid' });
+  assert.equal(g.present.grid[2], 0, 'pressing again toggles it off');
+
+  // auto-remove strips a placed digit from a peer's grid marks too
+  g = gameReducer(g, { type: 'mark', sel: [3], d: 5, kind: 'grid' }); // same row as cell 2
+  assert.equal(gameReducer(g, { type: 'digit', sel: [2], d: 5, autoRemove: true }).present.grid[3], 0);
+  assert.equal(gameReducer(g, { type: 'digit', sel: [2], d: 5, autoRemove: false }).present.grid[3], 16);
+
+  // erase clears grid marks along with the other mark kinds
+  assert.equal(gameReducer(g, { type: 'erase', sel: [3] }).present.grid[3], 0);
+  // and a grid mark counts as progress
+  assert.equal(hasProgress(g.present, PUZ), true);
+});
+
+test('saves from before Grid marks existed still load, with the grid layer empty', () => {
+  const puzzle = PUZ;
+  const old = blankState(puzzle);
+  old.top[2] = 8;
+  old.vals[2] = 0;
+  delete old.grid; // what an old localStorage save looks like
+  const restored = sanitizeState(old, puzzle);
+  assert.equal(restored.top[2], 8, 'progress is kept, not reset to a blank board');
+  assert.deepEqual(restored.grid, new Array(81).fill(0));
+  // ...but a *required* layer missing, or a corrupt grid layer, is still rejected
+  const noTop = blankState(puzzle);
+  delete noTop.top;
+  assert.deepEqual(sanitizeState(noTop, puzzle), blankState(puzzle));
+  const corrupt = blankState(puzzle);
+  corrupt.grid[5] = 0xffff;
+  assert.deepEqual(sanitizeState(corrupt, puzzle), blankState(puzzle));
+});
+
+test('mark layouts: centre wraps past five digits, grid spots are fixed', () => {
+  assert.equal(centerLayout([1, 2, 3]).lines.length, 1);
+  assert.deepEqual(centerLayout([1, 2, 3, 4, 5, 6]).lines, [[1, 2, 3], [4, 5, 6]]);
+  const spots = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(gridSpot);
+  assert.equal(new Set(spots.map((s) => `${s.x},${s.y}`)).size, 9, 'every digit has its own spot');
+  assert.ok(spots.every((s) => s.x > 0 && s.x < 100 && s.y > 0 && s.y < 100), 'all inside the cell');
+  assert.deepEqual(gridSpot(1).y, gridSpot(3).y, 'rows line up');
+  assert.deepEqual(gridSpot(1).x, gridSpot(7).x, 'columns line up');
+});
+
+// ---- entry-mode visibility ----------------------------------------------------
+
+const ALL_MODES = ['digit', 'top', 'center', 'bottom', 'grid', 'color'];
+
+test('sanitizeModes: Digit is forced on, at least one pencil kind stays, junk is dropped', () => {
+  assert.deepEqual(sanitizeModes(ALL_MODES), ALL_MODES);
+  assert.deepEqual(sanitizeModes(undefined), ALL_MODES, 'missing setting = everything on');
+  assert.deepEqual(sanitizeModes('nonsense'), ALL_MODES);
+  assert.deepEqual(sanitizeModes(['center', 'color']), ['digit', 'center', 'color'], 'Digit added, order canonical');
+  assert.deepEqual(sanitizeModes(['digit', 'bogus', 'grid']), ['digit', 'grid']);
+  const noPencil = sanitizeModes(['digit', 'color']);
+  assert.ok(['top', 'center', 'bottom', 'grid'].some((m) => noPencil.includes(m)), 'a pencil kind is restored');
+  assert.ok(noPencil.includes('digit') && noPencil.includes('color'));
+});
+
+test('toggleMode enforces the minimum: Digit + one pencil kind', () => {
+  assert.equal(canDisable(ALL_MODES, 'digit'), false);
+  assert.equal(canDisable(ALL_MODES, 'color'), true);
+  assert.equal(canDisable(ALL_MODES, 'grid'), true);
+
+  // switch pencil kinds off one by one: the last one refuses
+  let m = ALL_MODES;
+  for (const k of ['top', 'center', 'bottom']) m = toggleMode(m, k);
+  assert.deepEqual(m, ['digit', 'grid', 'color']);
+  assert.equal(canDisable(m, 'grid'), false, 'grid is now the only pencil kind');
+  assert.equal(toggleMode(m, 'grid'), m, 'refused: list unchanged');
+  assert.equal(toggleMode(m, 'digit'), m);
+
+  // turning one back on keeps canonical order; colour can go freely
+  assert.deepEqual(toggleMode(m, 'center'), ['digit', 'center', 'grid', 'color']);
+  assert.deepEqual(toggleMode(m, 'color'), ['digit', 'grid']);
+  assert.equal(toggleMode(m, 'nope'), m);
+});
+
+test('effectiveMode and nextMode only ever land on visible modes', () => {
+  const m = ['digit', 'center', 'color'];
+  assert.equal(effectiveMode('center', m), 'center');
+  assert.equal(effectiveMode('top', m), 'digit', 'a hidden mode falls back to Digit');
+  assert.equal(nextMode('digit', m), 'center');
+  assert.equal(nextMode('color', m), 'digit', 'wraps');
+  assert.equal(nextMode('top', m), 'center', 'cycling from a hidden mode starts at Digit');
+  assert.equal(nextMode('digit', ['digit', 'top']), 'top');
 });

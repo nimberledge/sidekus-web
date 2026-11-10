@@ -5,12 +5,15 @@ import { CELLS, PEERS } from './puzzle.js';
 // Pencil-mark kinds. To add another kind: add its id here, give it a colour
 // (--mark-<id> in styles.css), a label in components/Controls.jsx, and a
 // renderer in components/Board.jsx.
-export const MARK_KINDS = ['top', 'center', 'bottom'];
+// 'grid' is NYT style: each digit sits in a fixed spot of a 3x3 layout in the cell.
+export const MARK_KINDS = ['top', 'center', 'bottom', 'grid'];
 export const MODES = ['digit', ...MARK_KINDS, 'color'];
 export const HISTORY_LIMIT = 300;
 export const COLOR_COUNT = 9;
 
 const LAYERS = ['vals', ...MARK_KINDS, 'color'];
+// Layers added after launch. Older saves don't have them, and must load as empty, not as a wiped board.
+const OPTIONAL_LAYERS = new Set(['grid']);
 const zeros = () => new Array(CELLS).fill(0);
 
 export function blankState(puzzle) {
@@ -32,7 +35,7 @@ export function sanitizeState(saved, puzzle) {
   if (!saved || typeof saved !== 'object') return blank;
   const out = {};
   for (const k of LAYERS) {
-    const arr = saved[k];
+    const arr = saved[k] === undefined && OPTIONAL_LAYERS.has(k) ? zeros() : saved[k];
     if (!Array.isArray(arr) || arr.length !== CELLS || !arr.every((n) => Number.isInteger(n) && n >= 0)) {
       return blank;
     }

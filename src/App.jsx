@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import Board from './components/Board.jsx';
 import Controls from './components/Controls.jsx';
 import Menu from './components/Menu.jsx';
-import { gameReducer, hasProgress, newGame, sanitizeState, MODES } from './lib/game.js';
+import { gameReducer, hasProgress, newGame, sanitizeState, MARK_KINDS } from './lib/game.js';
+import { effectiveMode, nextMode } from './lib/modes.js';
 import { DEFAULT_PUZZLE, NYT } from './lib/library.js';
 import { findConflicts, formatTime, isFilled, isSolved, maskHas } from './lib/puzzle.js';
 import { generate } from './lib/solver.js';
@@ -32,7 +33,9 @@ export default function App() {
   const [meta, setMeta] = useState(session.meta);
   const [game, dispatch] = useReducer(gameReducer, null, () => newGame(session.meta.puzzle, session.present));
   const [sel, setSel] = useState([]);
-  const [mode, setMode] = useState('digit');
+  const [chosenMode, setMode] = useState('digit');
+  const modes = settings.modes; // modes shown on the bar
+  const mode = effectiveMode(chosenMode, modes); // falls back to Digit if the chosen one was just hidden
   const [multi, setMulti] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -92,10 +95,10 @@ export default function App() {
     if (!settings.highlightMatches || sel.length !== 1) return out;
     const d = vals[sel[0]];
     if (!d) return out;
-    const { top, center, bottom } = game.present;
+    const layers = MARK_KINDS.map((k) => game.present[k]);
     for (let i = 0; i < 81; i++) {
       if (vals[i] === d) out[i] = 1;
-      else if (!vals[i] && (maskHas(top[i], d) || maskHas(center[i], d) || maskHas(bottom[i], d))) out[i] = 2;
+      else if (!vals[i] && layers.some((m) => maskHas(m[i], d))) out[i] = 2;
     }
     return out;
   }, [settings.highlightMatches, sel, vals, game.present]);
@@ -200,10 +203,9 @@ export default function App() {
         e.preventDefault();
         const d = Number(m[1]);
         // Modifier shortcuts mirror the old desktop app: Shift = top, Alt = center, Alt+Shift = bottom.
-        if (e.altKey && e.shiftKey) press(d, 'bottom');
-        else if (e.altKey) press(d, 'center');
-        else if (e.shiftKey) press(d, 'top');
-        else press(d);
+        const kind = e.altKey && e.shiftKey ? 'bottom' : e.altKey ? 'center' : e.shiftKey ? 'top' : null;
+        if (kind === null) press(d);
+        else if (modes.includes(kind)) press(d, kind); // a hidden kind has no shortcut either
         return;
       }
 
@@ -212,7 +214,7 @@ export default function App() {
         erase();
       } else if (k === ' ') {
         e.preventDefault();
-        setMode((cur) => MODES[(MODES.indexOf(cur) + 1) % MODES.length]);
+        setMode((cur) => nextMode(cur, modes));
       } else if (k.startsWith('arrow') && sel.length) {
         e.preventDefault();
         const head = sel[sel.length - 1];
@@ -228,7 +230,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [menuOpen, press, erase, sel]);
+  }, [menuOpen, press, erase, sel, modes]);
 
   return (
     <div className={`app${showBanner ? ' has-banner' : ''}`}>
@@ -272,6 +274,7 @@ export default function App() {
 
         <Controls
           mode={mode}
+          modes={modes}
           setMode={setMode}
           onPress={(n) => press(n)}
           remaining={remaining}

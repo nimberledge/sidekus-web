@@ -3,18 +3,29 @@ import { DIFFICULTIES, NYT, STARTER } from '../lib/library.js';
 import { parsePuzzle } from '../lib/puzzle.js';
 import { countSolutions } from '../lib/solver.js';
 import { formatTime } from '../lib/puzzle.js';
+import { MODES } from '../lib/game.js';
+import { canDisable, toggleMode } from '../lib/modes.js';
 
 const TABS = ['New', 'Library', 'Stats', 'Settings'];
 const NYT_PAGE = 40;
 
-function Toggle({ label, hint, value, onChange }) {
+const MODE_INFO = {
+  digit: { label: 'Digit', hint: 'Enter numbers' },
+  top: { label: 'Top', hint: 'Small marks along the top edge' },
+  center: { label: 'Center', hint: 'Marks in the middle of the cell' },
+  bottom: { label: 'Bottom', hint: 'Small marks along the bottom edge' },
+  grid: { label: 'Grid', hint: 'NYT style: each digit has its own spot' },
+  color: { label: 'Color', hint: 'Colour cells to track patterns' },
+};
+
+function Toggle({ label, hint, value, onChange, disabled = false }) {
   return (
-    <label className="row toggle">
+    <label className={"row toggle" + (disabled ? ' locked' : '')}>
       <span>
         {label}
         {hint && <small>{hint}</small>}
       </span>
-      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" checked={value} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </label>
   );
 }
@@ -104,6 +115,14 @@ export default function Menu({ open, onClose, settings, updateSettings, onLoad, 
 
               <h3>This puzzle</h3>
               <button onClick={onRestart}>Restart from the beginning</button>
+
+              <h3>Learn</h3>
+              <a className="row pick" href="#/learn/x-wing">
+                <span>
+                  X-Wing
+                  <small>A bite-sized interactive lesson</small>
+                </span>
+              </a>
             </>
           )}
 
@@ -149,6 +168,26 @@ export default function Menu({ open, onClose, settings, updateSettings, onLoad, 
                   </button>
                 ))}
               </div>
+              <h3>Entry modes</h3>
+              <p className="muted">
+                Hide the modes you don't use. Digit and at least one pencil-mark mode stay on. Marks you've already placed
+                in a hidden mode still show.
+              </p>
+              {MODES.map((id) => {
+                const on = settings.modes.includes(id);
+                const locked = on && !canDisable(settings.modes, id);
+                const hint = !locked ? MODE_INFO[id].hint : id === 'digit' ? 'Always on' : 'Your last pencil-mark mode: keep at least one';
+                return (
+                  <Toggle
+                    key={id}
+                    label={MODE_INFO[id].label}
+                    hint={hint}
+                    value={on}
+                    disabled={locked}
+                    onChange={() => updateSettings({ modes: toggleMode(settings.modes, id) })}
+                  />
+                );
+              })}
               <h3>Assists</h3>
               <Toggle
                 label="Show repeats"
@@ -171,7 +210,7 @@ export default function Menu({ open, onClose, settings, updateSettings, onLoad, 
               <h3>Keyboard</h3>
               <p className="muted">
                 1-9 enter in the current mode · Shift+digit top · Alt+digit center · Alt+Shift+digit bottom · Space
-                cycles mode · Backspace erases · arrows move (Shift extends) · Ctrl+Z / Ctrl+Y undo / redo · Ctrl+click
+                cycles mode (hidden ones are skipped) · Backspace erases · arrows move (Shift extends) · Ctrl+Z / Ctrl+Y undo / redo · Ctrl+click
                 multi-select
               </p>
             </>

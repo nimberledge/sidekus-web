@@ -1,5 +1,6 @@
 import { memo, useMemo, useRef } from 'react';
 import { maskToDigits } from '../lib/puzzle.js';
+import { GRID_MARK_SIZE, centerLayout, gridSpot } from '../lib/marks.js';
 
 // The board is one SVG: 9x9 cells of 100 units, plus a small pad so the thick
 // outer border isn't clipped. Pointer maths below undoes that pad.
@@ -12,11 +13,19 @@ function MarkText({ kind, mask }) {
   const ds = maskToDigits(mask);
   if (!ds.length) return null;
 
+  if (kind === 'grid') {
+    return ds.map((d) => {
+      const { x, y } = gridSpot(d);
+      return (
+        <text key={d} className="m grid" x={x} y={y} fontSize={GRID_MARK_SIZE}>
+          {d}
+        </text>
+      );
+    });
+  }
+
   if (kind === 'center') {
-    const split = Math.ceil(ds.length / 2);
-    const lines = ds.length > 5 ? [ds.slice(0, split), ds.slice(split)] : [ds];
-    const size = lines.length > 1 ? 24 : ds.length <= 3 ? 30 : 25;
-    const ys = lines.length > 1 ? [47, 71] : [50 + size * 0.36];
+    const { lines, size, ys } = centerLayout(ds);
     return lines.map((l, i) => (
       <text key={i} className="m center" x={50} y={ys[i]} fontSize={size}>
         {l.join('')}
@@ -33,7 +42,7 @@ function MarkText({ kind, mask }) {
   );
 }
 
-const Cell = memo(function Cell({ i, val, top, center, bottom, color, given, conflict, selected, match }) {
+const Cell = memo(function Cell({ i, val, top, center, bottom, grid, color, given, conflict, selected, match }) {
   const x = (i % 9) * S;
   const y = ((i / 9) | 0) * S;
   return (
@@ -51,6 +60,7 @@ const Cell = memo(function Cell({ i, val, top, center, bottom, color, given, con
           <MarkText kind="top" mask={top} />
           <MarkText kind="center" mask={center} />
           <MarkText kind="bottom" mask={bottom} />
+          <MarkText kind="grid" mask={grid} />
         </>
       )}
     </g>
@@ -184,6 +194,7 @@ export default function Board({ state, given, conflicts, matches, sel, setSel, m
             top={state.top[i]}
             center={state.center[i]}
             bottom={state.bottom[i]}
+            grid={state.grid[i]}
             color={state.color[i]}
             given={given[i]}
             conflict={conflicts[i] === 1}

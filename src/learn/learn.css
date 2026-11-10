@@ -1,0 +1,112 @@
+/* Learn pages. Uses the app's theme tokens so light/dark just work. */
+.learn {
+  height: 100%;
+  height: 100dvh;
+  overflow-y: auto;
+  -webkit-user-select: text;
+  user-select: text;
+  overscroll-behavior: contain;
+}
+.learn-top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 80px 1fr 80px;
+  align-items: center;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 8px) 12px 8px;
+  background: var(--bg);
+  text-align: center;
+}
+.learn-top .back { justify-self: start; color: var(--accent); text-decoration: none; font-weight: 600; padding: 8px 0; }
+.learn-body {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 4px 12px calc(env(safe-area-inset-bottom) + 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* The menu's Learn link reuses the .row look, but it's an <a>. */
+a.row { color: inherit; text-decoration: none; }
+
+/* ---------- board ---------- */
+.learn-board { width: 100%; max-width: 520px; margin: 0 auto; }
+.mini-board { display: block; width: 100%; height: auto; }
+.mini-board .cell-bg { fill: var(--bg); }
+.mini-board .grid { fill: none; stroke: var(--line); }
+.mini-board .grid.thin { stroke-width: 1; opacity: 0.35; }
+.mini-board .grid.thick { stroke-width: 3; }
+.mini-board text { text-anchor: middle; font-family: inherit; pointer-events: none; }
+
+.mini-board .tint { transition: opacity 0.3s; }
+.mini-board .tint.base { fill: color-mix(in srgb, var(--accent) 20%, transparent); }
+.mini-board .tint.cover { fill: color-mix(in srgb, #f0a020 22%, transparent); }
+
+.mini-board .v { fill: var(--muted); opacity: 0.55; font-weight: 500; }
+.mini-board .v.hit { fill: var(--accent); opacity: 1; font-weight: 700; }
+
+.mini-board .badge circle { fill: color-mix(in srgb, var(--accent) 16%, var(--bg)); stroke: var(--accent); stroke-width: 3; transition: fill 0.25s, stroke 0.25s; }
+.mini-board .badge text { fill: var(--accent); font-weight: 700; transition: fill 0.25s; }
+.mini-board .badge { transition: opacity 0.4s, transform 0.4s; transform-box: fill-box; transform-origin: center; }
+
+/* Every-pencil-mark view: same look as the game's Center marks, with the lesson digit picked out. */
+.mini-board .cm { fill: var(--mark-center); font-weight: 600; letter-spacing: 0.04em; }
+.mini-board .cd { fill: var(--accent); font-weight: 800; transition: fill-opacity 0.4s; }
+
+.mini-board .ring { fill: none; stroke: var(--accent); stroke-width: 4; stroke-dasharray: 2 0; animation: pop 0.35s ease-out; transform-box: fill-box; transform-origin: center; }
+
+.mini-board .strike { stroke: var(--bad); stroke-width: 6; stroke-linecap: round; }
+.mini-board .crossed circle { fill: color-mix(in srgb, var(--bad) 16%, var(--bg)); stroke: var(--bad); }
+.mini-board .crossed text { fill: var(--bad); }
+.mini-board .cd.crossed { fill: var(--bad); text-decoration: line-through; }
+.mini-board .cd.gone { fill-opacity: 0; }
+.mini-board .gone { opacity: 0; transform: scale(0.4); }
+
+/* "what if this corner is the digit" */
+.mini-board .t-yes circle { fill: var(--accent); }
+.mini-board .t-yes text { fill: var(--on-accent); }
+.mini-board .t-yes .check { display: none; }
+.mini-board .t-no { opacity: 0.55; }
+.mini-board .t-no circle { stroke: var(--muted); fill: var(--surface); }
+.mini-board .t-no text { fill: var(--muted); }
+.mini-board .t-no .strike { stroke: var(--muted); }
+
+@keyframes pop { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .mini-board .ring { animation: none; }
+  .mini-board .badge, .mini-board .cd, .mini-board .tint { transition: none; }
+}
+
+/* ---------- copy ---------- */
+.learn-card {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.learn-card h2 { margin: 0; font-size: 19px; }
+.learn-card p { margin: 0; line-height: 1.5; }
+.learn-card .hl, .learn-card .hit { color: var(--accent); }
+.learn-card .done { color: var(--text); }
+.learn-card .seg { display: flex; gap: 8px; }
+.learn-card .seg button { flex: 1; background: var(--surface-2); }
+.learn-card .seg button.on { background: var(--accent); color: var(--on-accent); }
+.learn-toggle { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.learn-toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
+.learn-link { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--surface-2); border-radius: 10px; color: inherit; text-decoration: none; }
+.learn-link small { color: var(--muted); }
+
+/* ---------- step nav ---------- */
+.learn-nav { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.learn-nav .dots { display: flex; justify-content: center; gap: 4px; }
+.learn-nav .dot { width: 10px; height: 10px; min-height: 0; padding: 0; border-radius: 50%; background: var(--surface-2); }
+.learn-nav .dot.on { background: var(--accent); transform: scale(1.3); }
+/* generous tap area without making the dots look big */
+.learn-nav .dot { position: relative; }
+.learn-nav .dot::after { content: ''; position: absolute; inset: -9px -3px; }
