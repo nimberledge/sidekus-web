@@ -19,10 +19,3 @@ export const NYT_BUNDLED = mergeNyt(archive, daily);
 
 /** What a fresh install opens with: the latest NYT puzzle, else the first starter. */
 export const DEFAULT_PUZZLE = NYT_BUNDLED[0] ?? STARTER[0];
-
-export const DIFFICULTIES = [
-  { label: 'Easy', clues: 38 },
-  { label: 'Medium', clues: 32 },
-  { label: 'Hard', clues: 27 },
-  { label: 'Brutal', clues: 23 },
-];

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { DIFFICULTIES, STARTER } from '../lib/library.js';
+import { STARTER } from '../lib/library.js';
+import { TIERS } from '../lib/generate.js';
 import { parsePuzzle } from '../lib/puzzle.js';
 import { countSolutions } from '../lib/solver.js';
 import { formatTime } from '../lib/puzzle.js';
@@ -98,10 +99,10 @@ export default function Menu({ open, onClose, settings, updateSettings, onLoad, 
             <>
               <h3>Random puzzle</h3>
               <div className="grid-btns">
-                {DIFFICULTIES.map((d) => (
+                {TIERS.map((d) => (
                   <button key={d.label} disabled={busy} onClick={() => onGenerate(d)}>
                     {d.label}
-                    <small>~{d.clues} clues</small>
+                    <small>{d.blurb}</small>
                   </button>
                 ))}
               </div>

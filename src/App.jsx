@@ -8,7 +8,7 @@ import { HINT_MESSAGES, advanceHint, computeHint, hintOverlay } from './lib/hint
 import { effectiveMode, nextMode } from './lib/modes.js';
 import { DEFAULT_PUZZLE } from './lib/library.js';
 import { findConflicts, formatTime, isFilled, isSolved, maskHas } from './lib/puzzle.js';
-import { generate } from './lib/solver.js';
+import { generateTier } from './lib/generate.js';
 import { load, save } from './lib/storage.js';
 import { useNytLibrary, usePageVisible, useSettings, useStopwatch, useTheme } from './hooks.js';
 
@@ -161,7 +161,7 @@ export default function App() {
       setBusy(true);
       // Yield once so the "Generating…" state paints before the (synchronous) search.
       setTimeout(() => {
-        const { puzzle } = generate({ clues: difficulty.clues });
+        const { puzzle } = generateTier(difficulty);
         setBusy(false);
         startPuzzle({ id: `gen-${Date.now()}`, name: `Random · ${difficulty.label}`, puzzle });
       }, 30);
