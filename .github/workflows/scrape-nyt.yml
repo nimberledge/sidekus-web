@@ -2,10 +2,14 @@ name: Scrape NYT Hard
 
 on:
   schedule:
-    # NYT posts the next puzzle in the evening US time. Three times a day so one skipped or late
-    # scheduled run (GitHub drops these now and then) doesn't cost a whole day. Idempotent.
+    # NYT posts the next puzzle in the evening US time (~23:00-03:00 UTC). GitHub scheduled runs are
+    # often delayed by hours (or dropped) under load, and the old 3-runs-a-day schedule meant the
+    # first run to see the new puzzle often landed after 10:00 GMT. So poll every 30 minutes from
+    # 23:00 to 09:59 UTC: a few late or dropped runs still leave one before the morning.
+    # The job is idempotent, but each run bills a full minute on a private repo (2,000 free min/month);
+    # 22 runs/day is ~660 min/month.
     # Off the hour on purpose: GitHub delays or drops runs scheduled exactly on :00 under load.
-    - cron: '17 6,8,18 * * *'
+    - cron: '7,37 23,0-9 * * *'
   workflow_dispatch:
 
 permissions:
