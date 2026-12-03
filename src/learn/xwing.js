@@ -2,24 +2,14 @@
 // we replay a puzzle until the human solver's first X-Wing and read the pattern
 // (digit, base/cover lines, corners, eliminations, explanation) off that step.
 import { UNITS } from '../lib/puzzle.js';
-import { applyStep, createState, findStep } from '../lib/human/index.js';
+import { applyStep, findStep } from '../lib/human/index.js';
+import { replayTo } from './replay.js';
+
+export { replayTo };
 
 // Found by scanning the sudokuwiki top-50000 for a clean, row-based X-Wing with
 // three eliminations (a 4 X-Wing). Any puzzle that reaches an X-Wing would do.
 export const XWING_PUZZLE = '070008020480060000000001008510004000060050040000900052300800000000090073040700080';
-
-/** Replay `puzzle` with the human solver until the next step is `id`. Returns the state just before it, and the step. */
-export function replayTo(puzzle, id) {
-  let state = createState(puzzle);
-  if (!state) throw new Error('puzzle is not valid');
-  for (let guard = 0; guard < 500; guard++) {
-    const step = findStep(state);
-    if (!step) break;
-    if (step.id === id) return { state, step };
-    state = applyStep(state, step);
-  }
-  throw new Error(`${id} never comes up in this puzzle`);
-}
 
 /** Everything the lesson needs to draw and narrate an X-Wing. */
 export function buildXWingLesson(puzzle = XWING_PUZZLE) {
