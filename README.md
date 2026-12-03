@@ -15,16 +15,25 @@ npm run build      # static site in dist/
 ## Using it
 
 - **Drag** across cells to select them (a tap selects one). **Multi** keeps adding to the selection; Ctrl/Shift-click does the same on desktop.
-- Modes: **Digit**, **Top**, **Center**, **Bottom** pencil marks (three independent layers, three colours), and **Color** for cell shading.
-- **Auto** (NYT-style auto candidates) fills every empty cell with the digits its row, column and box allow, using Grid marks if enabled (pick another in Settings). Entering a mark in that mode strikes or restores a candidate; your own marks of that kind are hidden, not deleted.
+- Modes: **Digit**, **Top**, **Center**, **Bottom** and **Grid** pencil marks (four independent layers; Grid is NYT style, each digit in a fixed spot), and **Color** for cell shading.
+- **Auto** (NYT-style auto candidates) fills every empty cell with the digits its row, column and box allow, using Grid marks if enabled (pick another in Settings). Entering a mark in that mode strikes or restores a candidate; your own marks of that kind are hidden, not deleted. The button can be hidden in Menu → Puzzle.
 - Pencil marks toggle: if every selected cell already has the mark it's removed, otherwise it's added to all of them.
 - **Erase** peels one layer per press: digit, then marks, then colour.
-- Menu tabs: **Puzzle** (show timer, enable hints, show the Auto button, reset), **New** (random puzzles generated with a unique solution, or paste your own: 81 cells, `.` or `0` for blank), **Library**, **Learn** (interactive lessons), **Stats** (solve history; `*` marks a solve where a hint was used) and **Settings**.
-- Settings: light / dark / system theme, show repeats, highlight matching digits, auto-remove pencil marks.
+- **Hint** points at the next logical step: where to look first, then why, then the step after. It never edits the board and ignores pencil marks.
+- Random puzzles come in four tiers by the hardest technique needed: Easy, Medium, Hard and Brutal.
+- Menu tabs: **Puzzle** (show timer, enable hints, show the Auto button, reset), **New** (random puzzles generated with a unique solution, or paste your own: 81 cells, `.` or `0` for blank), **Library**, **Learn** (interactive lessons), **Stats** (solve history; `*` marks a solve where a hint was used; Reset puzzle clears that) and **Settings**.
+- Settings: light / dark / system theme, which entry modes are shown, which marks display auto candidates, show repeats (on by default), highlight matching digits, auto-remove pencil marks.
 - Progress, timer, settings and solve history are saved in `localStorage`.
 - Opening the app on a new day shows a banner offering the latest NYT puzzle. Each puzzle keeps its own progress and timer (the 40 most recent are parked in `localStorage`), so switching never loses a half-finished grid.
 
-Desktop keys: `1-9` in the current mode, `Shift+digit` top, `Alt+digit` center, `Alt+Shift+digit` bottom, `Space` cycles mode, `Backspace` erase, arrows move (Shift extends), `Ctrl+Z` / `Ctrl+Y` undo / redo.
+Desktop keys: `1-9` in the current mode, `Shift+digit` top, `Alt+digit` center, `Alt+Shift+digit` bottom, `Space` cycles mode, `Backspace` erase, `H` hint, `Esc` clears the hint and selection, arrows move (Shift extends), `Ctrl+Z` / `Ctrl+Y` undo / redo.
+
+## Code layout
+
+- `src/lib/` is the game logic, free of React: state and undo (`game.js`), auto candidates (`auto.js`), hints (`hint.js`), the generator (`generate.js`) and the technique-by-technique solver (`human/`).
+- `src/components/` is the board, controls, hint bar and menu.
+- `src/learn/` holds the lessons (`#/learn`). `lessons.js` is the catalogue; each example is derived from the solver on a real puzzle.
+- `api/` is the one server function, for Sync NYT.
 
 ## Adding another pencil-mark kind
 
@@ -37,7 +46,7 @@ Desktop keys: `1-9` in the current mode, `Shift+digit` top, `Alt+digit` center, 
 `node scripts/build-puzzles.mjs [path/to/sidekus/data]` rebuilds the libraries from the original `data/` folder and checks every puzzle has exactly one solution.
 
 - `src/data/starter.json` ships with the app.
-- `src/data/nyt-daily.json` is appended to every day by the `Scrape NYT Hard` GitHub Action (`scripts/scrape-nyt.mjs`, scheduled every 3 hours at :17 UTC, also runnable by hand from the Actions tab). Each puzzle is checked for a unique solution that matches NYT's own before it is saved. The newest entry is the default puzzle on a fresh install.
+- `src/data/nyt-daily.json` is appended to every day by the `Scrape NYT Hard` GitHub Action (`scripts/scrape-nyt.mjs`, scheduled every 3 hours at :17 UTC, also runnable by hand from the Actions tab). GitHub often delays or drops scheduled runs, so use **Sync NYT** if a puzzle is missing. Each puzzle is checked for a unique solution that matches NYT's own before it is saved. The newest entry is the default puzzle on a fresh install.
 - The history in `nyt-daily.json` (2023-05-13 onward) was backfilled with `node scripts/backfill-nyt.mjs <folder>` from [Abbe98/nyt-sudoku-scraper](https://github.com/Abbe98/nyt-sudoku-scraper). Every dated puzzle is kept, even though NYT re-serves puzzles: 482 of the 1,273 repeat an earlier date's puzzle (Tuesday repeats Monday almost every week; others come back months later). Dates in that archive were scrape dates, so a few can be a day off; the daily scraper uses NYT's own `print_date`, replaces a stored entry if NYT disagrees, and is authoritative from here on.
 - **Sync NYT** (Menu → Library) starts the scrape workflow by hand, via the Vercel function `api/sync-nyt.js`. It needs `GITHUB_DISPATCH_TOKEN` set in the Vercel project: a fine-grained GitHub token limited to this repo, with Actions read and write. It skips if a run started in the last 5 minutes.
 - **Syncing on the phone.** A home-screen PWA only picks up new code when its service worker updates, which iOS does late and unreliably, so the app doesn't depend on that for puzzles. Each build also publishes `nyt-daily.json` next to the app (`publishDaily` in `vite.config.js`; never precached by the service worker). The app fetches it on launch and when you come back to it (at most every 30 minutes), and **Menu → Library → Sync library** forces it. New puzzles are cached in `localStorage` (`sidekus:v1:nytSync`), so they survive offline launches. A new puzzle therefore shows up once the scrape commit has been deployed (Vercel builds on every push); a failed or offline sync just keeps what you have.
@@ -45,4 +54,4 @@ Desktop keys: `1-9` in the current mode, `Shift+digit` top, `Alt+digit` center, 
 
 ## Deploying (Vercel)
 
-It's a plain Vite static site: framework preset **Vite**, build command `npm run build`, output directory `dist`.
+It's a plain Vite static site: framework preset **Vite**, build command `npm run build`, output directory `dist`. Vercel also serves `api/sync-nyt.js`; set `GITHUB_DISPATCH_TOKEN` (see Puzzle data) and redeploy. When the token expires, Sync NYT reports that it couldn't start: make a new one and redeploy. The function doesn't run under `npm run dev`.
