@@ -117,6 +117,12 @@ export default function Menu({ open, tab, setTab, onClose, settings, updateSetti
                 value={settings.hints}
                 onChange={(v) => updateSettings({ hints: v })}
               />
+              <Toggle
+                label="Auto candidates button"
+                hint="Show the Auto button. Hiding it turns auto candidates off"
+                value={settings.autoButton}
+                onChange={(v) => updateSettings(v ? { autoButton: true } : { autoButton: false, autoCandidates: false })}
+              />
               <button onClick={onRestart}>Reset puzzle</button>
             </>
           )}

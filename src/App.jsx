@@ -8,7 +8,7 @@ import { HINT_MESSAGES, advanceHint, computeHint, hintOverlay } from './lib/hint
 import { effectiveMode, nextMode } from './lib/modes.js';
 import { DEFAULT_PUZZLE } from './lib/library.js';
 import { autoMarkKind, candidateMasks } from './lib/auto.js';
-import { findConflicts, formatTime, isFilled, isSolved, maskHas } from './lib/puzzle.js';
+import { findConflicts, formatTime, isSolved, maskHas } from './lib/puzzle.js';
 import { generateTier } from './lib/generate.js';
 import { load, save } from './lib/storage.js';
 import { useNytLibrary, usePageVisible, useSettings, useStopwatch, useTheme } from './hooks.js';
@@ -41,7 +41,8 @@ export default function App() {
   const [chosenMode, setMode] = useState('digit');
   const modes = settings.modes; // modes shown on the bar
   const mode = effectiveMode(chosenMode, modes); // falls back to Digit if the chosen one was just hidden
-  const autoKind = settings.autoCandidates ? autoMarkKind(modes, settings.autoKind) : null;
+  const autoOn = settings.autoButton && settings.autoCandidates;
+  const autoKind = autoOn ? autoMarkKind(modes, settings.autoKind) : null;
   const [multi, setMulti] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuTab, setMenuTab] = useState('Puzzle');
@@ -192,14 +193,6 @@ export default function App() {
     setMenuOpen(false);
   }, [clock]);
 
-  const check = useCallback(() => {
-    if (solved) return setToast('Solved!');
-    const bad = findConflicts(vals).some(Boolean);
-    if (bad) return setToast('Some digits repeat in a row, column or box.');
-    if (!isFilled(vals)) return setToast('No repeats so far. Keep going!');
-    return setToast('Hmm, something is off.');
-  }, [solved, vals]);
-
   // --- hints ------------------------------------------------------------------
   // One button, three presses: highlight -> explain -> assume that step is done and show the next.
   const onHint = useCallback(() => {
@@ -348,8 +341,8 @@ export default function App() {
           onUndo={() => dispatch({ type: 'undo' })}
           onRedo={() => dispatch({ type: 'redo' })}
           onErase={erase}
-          onCheck={check}
-          autoOn={settings.autoCandidates}
+          showAuto={settings.autoButton}
+          autoOn={autoOn}
           onAuto={() => updateSettings({ autoCandidates: !settings.autoCandidates })}
           showHint={settings.hints}
           hintActive={!!hint}

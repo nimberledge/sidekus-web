@@ -19,7 +19,7 @@ npm run build      # static site in dist/
 - **Auto** (NYT-style auto candidates) fills every empty cell with the digits its row, column and box allow, using Grid marks if enabled (pick another in Settings). Entering a mark in that mode strikes or restores a candidate; your own marks of that kind are hidden, not deleted.
 - Pencil marks toggle: if every selected cell already has the mark it's removed, otherwise it's added to all of them.
 - **Erase** peels one layer per press: digit, then marks, then colour.
-- Menu tabs: **Puzzle** (show timer, enable hints, reset), **New** (random puzzles generated with a unique solution, or paste your own: 81 cells, `.` or `0` for blank), **Library**, **Learn** (interactive lessons), **Stats** (solve history; `*` marks a solve where a hint was used) and **Settings**.
+- Menu tabs: **Puzzle** (show timer, enable hints, show the Auto button, reset), **New** (random puzzles generated with a unique solution, or paste your own: 81 cells, `.` or `0` for blank), **Library**, **Learn** (interactive lessons), **Stats** (solve history; `*` marks a solve where a hint was used) and **Settings**.
 - Settings: light / dark / system theme, show repeats, highlight matching digits, auto-remove pencil marks.
 - Progress, timer, settings and solve history are saved in `localStorage`.
 - Opening the app on a new day shows a banner offering the latest NYT puzzle. Each puzzle keeps its own progress and timer (the 40 most recent are parked in `localStorage`), so switching never loses a half-finished grid.

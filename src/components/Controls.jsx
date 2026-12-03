@@ -22,7 +22,7 @@ export default function Controls({
   onUndo,
   onRedo,
   onErase,
-  onCheck,
+  showAuto,
   autoOn,
   onAuto,
   showHint,
@@ -64,7 +64,7 @@ export default function Controls({
         )}
       </div>
 
-      <div className="actions" style={{ '--n': showHint ? 7 : 6 }}>
+      <div className="actions" style={{ '--n': 4 + (showAuto ? 1 : 0) + (showHint ? 1 : 0) }}>
         <button onClick={onUndo} disabled={!canUndo}>
           Undo
         </button>
@@ -75,10 +75,11 @@ export default function Controls({
         <button className={multi ? 'on' : ''} aria-pressed={multi} onClick={() => setMulti(!multi)}>
           Multi
         </button>
-        <button className={autoOn ? 'on' : ''} aria-pressed={autoOn} aria-label="Auto candidates" onClick={onAuto}>
-          Auto
-        </button>
-        <button onClick={onCheck}>Check</button>
+        {showAuto && (
+          <button className={autoOn ? 'on' : ''} aria-pressed={autoOn} aria-label="Auto candidates" onClick={onAuto}>
+            Auto
+          </button>
+        )}
         {showHint && (
           <button className={hintActive ? 'on' : ''} aria-pressed={hintActive} onClick={onHint}>
             Hint
