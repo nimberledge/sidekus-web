@@ -10,7 +10,10 @@ export const DEFAULT_SETTINGS = {
   showConflicts: true, // tint digits that repeat in a row/column/box
   highlightMatches: true, // highlight every copy of the selected digit
   autoRemove: false, // placing a digit strips it from peers' pencil marks
+  showTimer: true, // show the clock in the header (time is recorded either way)
   hints: true, // show the Hint button (points at the next logical step)
+  autoCandidates: false, // NYT-style: show every candidate row/column/box allows
+  autoKind: null, // mark kind that shows them; null = Grid if enabled, else the first enabled
   modes: [...MODES], // entry modes shown on the mode bar (Digit is always on, plus at least one pencil-mark kind)
 };
 

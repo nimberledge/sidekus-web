@@ -39,3 +39,16 @@ export async function fetchRemoteNyt({ fetchFn = fetch, url = REMOTE_URL, now = 
   if (!entries.length) throw new Error('no puzzles in response');
   return entries;
 }
+
+/** Asks the server to run the scraper now (api/sync-nyt.js). Returns the line to show the player. */
+export async function requestScrape({ fetchFn = fetch } = {}) {
+  try {
+    const res = await fetchFn('api/sync-nyt', { method: 'POST', signal: AbortSignal.timeout?.(20000) });
+    const { status } = await res.json();
+    if (res.ok && status === 'started') return 'NYT sync started. Check back in a minute or two, then press Sync library.';
+    if (res.ok && status === 'recent') return 'A sync ran in the last few minutes. Check back shortly, then press Sync library.';
+  } catch {
+    // offline, no server function (local dev), or a reply that isn't JSON
+  }
+  return "Couldn't start the NYT sync. Try again later.";
+}

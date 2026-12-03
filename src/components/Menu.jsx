@@ -4,10 +4,13 @@ import { TIERS } from '../lib/generate.js';
 import { parsePuzzle } from '../lib/puzzle.js';
 import { countSolutions } from '../lib/solver.js';
 import { formatTime } from '../lib/puzzle.js';
-import { MODES } from '../lib/game.js';
+import { requestScrape } from '../lib/nytsync.js';
+import { LESSONS } from '../learn/lessons.js';
+import { MARK_KINDS, MODES } from '../lib/game.js';
+import { autoMarkKind } from '../lib/auto.js';
 import { canDisable, toggleMode } from '../lib/modes.js';
 
-const TABS = ['New', 'Library', 'Stats', 'Settings'];
+const TABS = ['Puzzle', 'New', 'Library', 'Learn', 'Stats', 'Settings'];
 const NYT_PAGE = 40;
 
 const MODE_INFO = {
@@ -40,15 +43,20 @@ function syncLine(syncedAt, status, newest) {
   return `${head}${when}${newest ? ` · newest: ${newest.name}` : ''}`;
 }
 
-export default function Menu({ open, onClose, settings, updateSettings, onLoad, onRestart, solves, inProgress, busy, onGenerate, nyt, syncedAt, syncStatus, onSync }) {
-  const [tab, setTab] = useState('New');
+export default function Menu({ open, tab, setTab, onClose, settings, updateSettings, onLoad, onRestart, solves, inProgress, busy, onGenerate, nyt, syncedAt, syncStatus, onSync }) {
   const [pasted, setPasted] = useState('');
   const [error, setError] = useState('');
+  const [scrape, setScrape] = useState({ busy: false, message: '' });
   const [nytShown, setNytShown] = useState(NYT_PAGE);
 
   const solvedIds = useMemo(() => new Set(solves.map((s) => s.id)), [solves]);
 
   if (!open) return null;
+
+  const syncNyt = async () => {
+    setScrape({ busy: true, message: '' });
+    setScrape({ busy: false, message: await requestScrape() });
+  };
 
   const playPasted = () => {
     const puzzle = parsePuzzle(pasted);
@@ -95,6 +103,24 @@ export default function Menu({ open, onClose, settings, updateSettings, onLoad, 
         </div>
 
         <div className="sheet-body">
+          {tab === 'Puzzle' && (
+            <>
+              <Toggle
+                label="Show timer"
+                hint="Your time is still recorded when hidden"
+                value={settings.showTimer}
+                onChange={(v) => updateSettings({ showTimer: v })}
+              />
+              <Toggle
+                label="Enable hints"
+                hint="Solves where you use one are starred in Stats"
+                value={settings.hints}
+                onChange={(v) => updateSettings({ hints: v })}
+              />
+              <button onClick={onRestart}>Reset puzzle</button>
+            </>
+          )}
+
           {tab === 'New' && (
             <>
               <h3>Random puzzle</h3>
@@ -122,17 +148,6 @@ export default function Menu({ open, onClose, settings, updateSettings, onLoad, 
               <button className="primary" onClick={playPasted} disabled={!pasted.trim()}>
                 Play
               </button>
-
-              <h3>This puzzle</h3>
-              <button onClick={onRestart}>Restart from the beginning</button>
-
-              <h3>Learn</h3>
-              <a className="row pick" href="#/learn/x-wing">
-                <span>
-                  X-Wing
-                  <small>A bite-sized interactive lesson</small>
-                </span>
-              </a>
             </>
           )}
 
@@ -143,6 +158,12 @@ export default function Menu({ open, onClose, settings, updateSettings, onLoad, 
               </button>
               <p className={syncStatus.state === 'error' ? 'error' : 'muted'} role="status">
                 {syncLine(syncedAt, syncStatus, nyt[0])}
+              </p>
+              <button onClick={syncNyt} disabled={scrape.busy}>
+                {scrape.busy ? 'Asking…' : 'Sync NYT'}
+              </button>
+              <p className="muted" role="status">
+                {scrape.message || "Today's puzzle missing? This fetches it from NYT."}
               </p>
 
               <h3>Starter puzzles</h3>
@@ -159,17 +180,32 @@ export default function Menu({ open, onClose, settings, updateSettings, onLoad, 
             </>
           )}
 
+          {tab === 'Learn' &&
+            LESSONS.map((l) => (
+              <a key={l.slug} className="row pick" href={`#/learn/${l.slug}`}>
+                <span>
+                  {l.title}
+                  <small>{l.blurb}</small>
+                </span>
+                <small>{l.level}</small>
+              </a>
+            ))}
+
           {tab === 'Stats' && (
             <>
               <h3>Solves ({solves.length})</h3>
               {solves.length === 0 && <p className="muted">Nothing yet - finish a puzzle and it shows up here.</p>}
+              {solves.slice(0, 50).some((s) => s.hinted) && <p className="muted">* used a hint</p>}
               {solves.slice(0, 50).map((s, k) => (
                 <div className="row" key={`${s.id}-${s.date}-${k}`}>
                   <span>
                     {s.name}
                     <small>{new Date(s.date).toLocaleDateString()}</small>
                   </span>
-                  <b>{formatTime(s.ms)}</b>
+                  <b>
+                    {formatTime(s.ms)}
+                    {s.hinted && <span title="Used a hint">*</span>}
+                  </b>
                 </div>
               ))}
             </>
@@ -205,6 +241,22 @@ export default function Menu({ open, onClose, settings, updateSettings, onLoad, 
                   />
                 );
               })}
+              <h3>Auto candidates</h3>
+              <p className="muted">
+                The Auto button fills every empty cell with the digits its row, column and box allow. Choose which marks
+                show them.
+              </p>
+              <div className="seg">
+                {MARK_KINDS.filter((k) => settings.modes.includes(k)).map((k) => (
+                  <button
+                    key={k}
+                    className={autoMarkKind(settings.modes, settings.autoKind) === k ? 'on' : ''}
+                    onClick={() => updateSettings({ autoKind: k })}
+                  >
+                    {MODE_INFO[k].label}
+                  </button>
+                ))}
+              </div>
               <h3>Assists</h3>
               <Toggle
                 label="Show repeats"
@@ -217,12 +269,6 @@ export default function Menu({ open, onClose, settings, updateSettings, onLoad, 
                 hint="Tint every copy of the selected digit"
                 value={settings.highlightMatches}
                 onChange={(v) => updateSettings({ highlightMatches: v })}
-              />
-              <Toggle
-                label="Hint button"
-                hint="Points at where to look for the next logical step"
-                value={settings.hints}
-                onChange={(v) => updateSettings({ hints: v })}
               />
               <Toggle
                 label="Auto-remove pencil marks"

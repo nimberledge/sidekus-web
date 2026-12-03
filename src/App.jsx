@@ -7,6 +7,7 @@ import { gameReducer, hasProgress, newGame, sanitizeState, MARK_KINDS } from './
 import { HINT_MESSAGES, advanceHint, computeHint, hintOverlay } from './lib/hint.js';
 import { effectiveMode, nextMode } from './lib/modes.js';
 import { DEFAULT_PUZZLE } from './lib/library.js';
+import { autoMarkKind, candidateMasks } from './lib/auto.js';
 import { findConflicts, formatTime, isFilled, isSolved, maskHas } from './lib/puzzle.js';
 import { generateTier } from './lib/generate.js';
 import { load, save } from './lib/storage.js';
@@ -22,9 +23,10 @@ function initialSession() {
       meta: saved.meta,
       present: sanitizeState(saved.present, saved.meta.puzzle),
       ms: Number.isFinite(saved.ms) ? saved.ms : 0,
+      hinted: saved.hinted === true,
     };
   }
-  return { meta: DEFAULT_PUZZLE, present: null, ms: 0 };
+  return { meta: DEFAULT_PUZZLE, present: null, ms: 0, hinted: false };
 }
 
 export default function App() {
@@ -39,11 +41,15 @@ export default function App() {
   const [chosenMode, setMode] = useState('digit');
   const modes = settings.modes; // modes shown on the bar
   const mode = effectiveMode(chosenMode, modes); // falls back to Digit if the chosen one was just hidden
+  const autoKind = settings.autoCandidates ? autoMarkKind(modes, settings.autoKind) : null;
   const [multi, setMulti] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuTab, setMenuTab] = useState('Puzzle');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [hint, setHint] = useState(null); // { step, state, n, level } while a hint is showing
+  // Whether a hint has ever been shown on this puzzle. Survives undo; only Reset puzzle clears it.
+  const [hinted, setHinted] = useState(session.hinted);
   const [solves, setSolves] = useState(() => load('solves', []));
   const [dismissed, setDismissed] = useState(() => load('dismissed', []));
 
@@ -68,8 +74,8 @@ export default function App() {
 
   // --- persistence -----------------------------------------------------------
   useEffect(() => {
-    save('current', { meta, present: game.present, ms: clock.read() });
-  }, [meta, game.present, clock.tick, clock]);
+    save('current', { meta, present: game.present, ms: clock.read(), hinted });
+  }, [meta, game.present, hinted, clock.tick, clock]);
   useEffect(() => save('solves', solves), [solves]);
   useEffect(() => save('dismissed', dismissed), [dismissed]);
 
@@ -88,10 +94,15 @@ export default function App() {
     }
     if (recorded.current) return;
     recorded.current = true;
-    setSolves((s) => [{ id: meta.id, name: meta.name, ms: clock.read(), date: Date.now() }, ...s].slice(0, 500));
-  }, [solved, meta, clock]);
+    setSolves((s) => [{ id: meta.id, name: meta.name, ms: clock.read(), date: Date.now(), hinted }, ...s].slice(0, 500));
+  }, [solved, meta, clock, hinted]);
 
   // --- derived board decorations --------------------------------------------
+  // What's drawn: with auto candidates on, they stand in for the player's marks of that kind.
+  const shown = useMemo(
+    () => (autoKind ? { ...game.present, [autoKind]: candidateMasks(vals, game.present.excluded) } : game.present),
+    [autoKind, vals, game.present],
+  );
   const conflicts = useMemo(() => (settings.showConflicts ? findConflicts(vals) : NO_CONFLICTS), [vals, settings.showConflicts]);
 
   const matches = useMemo(() => {
@@ -99,13 +110,13 @@ export default function App() {
     if (!settings.highlightMatches || sel.length !== 1) return out;
     const d = vals[sel[0]];
     if (!d) return out;
-    const layers = MARK_KINDS.map((k) => game.present[k]);
+    const layers = MARK_KINDS.map((k) => shown[k]);
     for (let i = 0; i < 81; i++) {
       if (vals[i] === d) out[i] = 1;
       else if (!vals[i] && layers.some((m) => maskHas(m[i], d))) out[i] = 2;
     }
     return out;
-  }, [settings.highlightMatches, sel, vals, game.present]);
+  }, [settings.highlightMatches, sel, vals, shown]);
 
   const remaining = useMemo(() => {
     const r = new Array(10).fill(9);
@@ -120,14 +131,15 @@ export default function App() {
       if (solved || !sel.length) return;
       if (m === 'digit') dispatch({ type: 'digit', sel, d, autoRemove: settings.autoRemove });
       else if (m === 'color') dispatch({ type: 'color', sel, c: d });
+      else if (m === autoKind) dispatch({ type: 'candidate', sel, d });
       else dispatch({ type: 'mark', sel, d, kind: m });
     },
-    [mode, sel, solved, settings.autoRemove],
+    [mode, sel, solved, settings.autoRemove, autoKind],
   );
 
   const erase = useCallback(() => {
-    if (!solved && sel.length) dispatch({ type: 'erase', sel });
-  }, [sel, solved]);
+    if (!solved && sel.length) dispatch({ type: 'erase', sel, autoKind });
+  }, [sel, solved, autoKind]);
 
   const startPuzzle = useCallback(
     (p) => {
@@ -137,8 +149,8 @@ export default function App() {
       }
       // Park the puzzle we're leaving, and pick up where we left off if we've been here before.
       const games = load('games', {});
-      if (hasProgress(game.present, meta.puzzle)) {
-        games[meta.id] = { present: game.present, ms: clock.read(), t: Date.now() };
+      if (hinted || hasProgress(game.present, meta.puzzle)) {
+        games[meta.id] = { present: game.present, ms: clock.read(), hinted, t: Date.now() };
       }
       const saved = games[p.id];
       delete games[p.id];
@@ -147,13 +159,14 @@ export default function App() {
 
       const present = saved ? sanitizeState(saved.present, p.puzzle) : null;
       setMeta({ id: p.id, name: p.name, puzzle: p.puzzle });
+      setHinted(saved?.hinted === true);
       dispatch({ type: 'load', puzzle: p.puzzle, present });
       clock.set(saved && Number.isFinite(saved.ms) ? saved.ms : 0);
       recorded.current = present ? isSolved(present.vals) : false;
       setSel([]);
       setMenuOpen(false);
     },
-    [clock, meta, game.present],
+    [clock, meta, game.present, hinted],
   );
 
   const generateNew = useCallback(
@@ -173,6 +186,8 @@ export default function App() {
     dispatch({ type: 'reset' });
     clock.set(0);
     recorded.current = false;
+    setHinted(false); // a reset is a fresh attempt
+    setHint(null);
     setSel([]);
     setMenuOpen(false);
   }, [clock]);
@@ -192,6 +207,7 @@ export default function App() {
     if (!hint) {
       const h = computeHint(vals);
       if (!h.ok) return setToast(HINT_MESSAGES[h.reason]);
+      setHinted(true);
       return setHint({ ...h, level: 1 });
     }
     if (hint.level === 1) return setHint({ ...hint, level: 2 });
@@ -274,7 +290,7 @@ export default function App() {
           <strong>{meta.name}</strong>
         </div>
         <div className="timer" aria-live="off">
-          {formatTime(clock.read())}
+          {settings.showTimer && formatTime(clock.read())}
         </div>
       </header>
 
@@ -292,7 +308,7 @@ export default function App() {
 
       <main className="stage">
         <div className="board-wrap">
-          <Board state={game.present} given={game.given} conflicts={conflicts} matches={matches} hint={hintCells} sel={sel} setSel={setSel} multi={multi} />
+          <Board state={shown} given={game.given} conflicts={conflicts} matches={matches} hint={hintCells} sel={sel} setSel={setSel} multi={multi} />
           {hint && (
             <HintBar
               hint={hint}
@@ -306,7 +322,13 @@ export default function App() {
             <div className="win" role="status">
               <h2>Solved!</h2>
               <p>{formatTime(clock.read())}</p>
-              <button className="primary" onClick={() => setMenuOpen(true)}>
+              <button
+                className="primary"
+                onClick={() => {
+                  setMenuTab('New');
+                  setMenuOpen(true);
+                }}
+              >
                 Next puzzle
               </button>
             </div>
@@ -327,6 +349,8 @@ export default function App() {
           onRedo={() => dispatch({ type: 'redo' })}
           onErase={erase}
           onCheck={check}
+          autoOn={settings.autoCandidates}
+          onAuto={() => updateSettings({ autoCandidates: !settings.autoCandidates })}
           showHint={settings.hints}
           hintActive={!!hint}
           onHint={onHint}
@@ -337,6 +361,8 @@ export default function App() {
 
       <Menu
         open={menuOpen}
+        tab={menuTab}
+        setTab={setMenuTab}
         onClose={() => setMenuOpen(false)}
         settings={settings}
         updateSettings={updateSettings}

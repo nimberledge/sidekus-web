@@ -1,5 +1,6 @@
 // Pure game state + reducer (no React). All edits go through `gameReducer`
 // so undo/redo history stays consistent.
+import { possibleMask } from './auto.js';
 import { CELLS, PEERS } from './puzzle.js';
 
 // Pencil-mark kinds. To add another kind: add its id here, give it a colour
@@ -11,14 +12,15 @@ export const MODES = ['digit', ...MARK_KINDS, 'color'];
 export const HISTORY_LIMIT = 300;
 export const COLOR_COUNT = 9;
 
-const LAYERS = ['vals', ...MARK_KINDS, 'color'];
+// 'excluded' holds the auto candidates the player has struck out (see auto.js).
+const LAYERS = ['vals', ...MARK_KINDS, 'color', 'excluded'];
 // Layers added after launch. Older saves don't have them, and must load as empty, not as a wiped board.
-const OPTIONAL_LAYERS = new Set(['grid']);
+const OPTIONAL_LAYERS = new Set(['grid', 'excluded']);
 const zeros = () => new Array(CELLS).fill(0);
 
 export function blankState(puzzle) {
   const s = { vals: Array.from(puzzle, (ch) => Number(ch)) };
-  for (const k of [...MARK_KINDS, 'color']) s[k] = zeros();
+  for (const k of LAYERS.slice(1)) s[k] = zeros();
   return s;
 }
 
@@ -44,7 +46,7 @@ export function sanitizeState(saved, puzzle) {
   for (let i = 0; i < CELLS; i++) {
     if (puzzle[i] !== '0' && out.vals[i] !== Number(puzzle[i])) return blank;
     if (out.vals[i] > 9 || out.color[i] > COLOR_COUNT) return blank;
-    for (const k of MARK_KINDS) if (out[k][i] > 0x1ff) return blank;
+    for (const k of [...MARK_KINDS, 'excluded']) if (out[k][i] > 0x1ff) return blank;
   }
   return out;
 }
@@ -100,6 +102,17 @@ export function gameReducer(game, action) {
       return commit(game, next);
     }
 
+    case 'candidate': {
+      // The 'mark' toggle for auto candidates. A digit that row/column/box rules out can't be added.
+      const bit = 1 << (action.d - 1);
+      const targets = action.sel.filter((i) => !given[i] && possibleMask(present.vals, i) & bit);
+      if (!targets.length) return game;
+      const allShown = targets.every((i) => !(present.excluded[i] & bit));
+      const next = cloneState(present);
+      for (const i of targets) next.excluded[i] = allShown ? next.excluded[i] | bit : next.excluded[i] & ~bit;
+      return commit(game, next);
+    }
+
     case 'color': {
       if (!action.sel.length) return game;
       const allHave = action.sel.every((i) => present.color[i] === action.c);
@@ -112,10 +125,12 @@ export function gameReducer(game, action) {
       // One layer per press: digits first, then pencil marks, then colours.
       const editable = action.sel.filter((i) => !given[i]);
       const next = cloneState(present);
+      // With auto candidates on, that kind's own marks are hidden, so Erase must not touch them.
+      const kinds = MARK_KINDS.filter((k) => k !== action.autoKind);
       if (editable.some((i) => present.vals[i])) {
         for (const i of editable) next.vals[i] = 0;
-      } else if (editable.some((i) => MARK_KINDS.some((k) => present[k][i]))) {
-        for (const i of editable) for (const k of MARK_KINDS) next[k][i] = 0;
+      } else if (editable.some((i) => kinds.some((k) => present[k][i]))) {
+        for (const i of editable) for (const k of kinds) next[k][i] = 0;
       } else {
         for (const i of action.sel) next.color[i] = 0;
       }
@@ -146,7 +161,7 @@ export function gameReducer(game, action) {
 export function hasProgress(state, puzzle) {
   for (let i = 0; i < CELLS; i++) {
     if (state.vals[i] !== Number(puzzle[i])) return true;
-    for (const k of [...MARK_KINDS, 'color']) if (state[k][i]) return true;
+    for (const k of LAYERS.slice(1)) if (state[k]?.[i]) return true;
   }
   return false;
 }
