@@ -4,7 +4,7 @@
 //
 // Serves dist/ with Vite's preview server, seeds localStorage with a game in progress (so the
 // shots don't depend on whatever you were playing), and captures phone, tablet and Learn views
-// in WebKit (the engine behind iOS Safari and the home-screen app). Needs Playwright's WebKit:
+// in WebKit (the engine behind iOS Safari and the home-screen app), in dark mode. Needs Playwright's WebKit:
 // `npx playwright install webkit` once.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { preview } from 'vite';
@@ -49,7 +49,7 @@ const phone = { ...devices['iPhone 14'], deviceScaleFactor: 2 };
 const tablet = { ...devices['iPad Pro 11 landscape'], deviceScaleFactor: 1 };
 
 async function shot(name, device, hash, act = async () => {}) {
-  const ctx = await browser.newContext(device);
+  const ctx = await browser.newContext({ ...device, colorScheme: 'dark' }); // the app follows the system theme by default
   await ctx.addInitScript(seed, { current, learned, nytSync: { extra: [], at: Date.now() } });
   const page = await ctx.newPage();
   await page.goto(base + hash);
