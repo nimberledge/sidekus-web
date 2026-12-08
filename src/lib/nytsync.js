@@ -40,6 +40,21 @@ export async function fetchRemoteNyt({ fetchFn = fetch, url = REMOTE_URL, now = 
   return entries;
 }
 
+let nyFormat = null; // building a time-zone formatter is slow (tens of ms on a phone), so build it once
+/** Today's date in New York (NYT's own calendar), as YYYY-MM-DD. */
+export const nytToday = (now = Date.now()) =>
+  (nyFormat ??= new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' })).format(now);
+
+/**
+ * True when the library already holds NYT's puzzle for today (New York time) or a later one, so
+ * running the scraper can't find anything new. NYT posts a day's puzzle the evening before, so
+ * after that this stays true until New York's midnight passes.
+ */
+export function hasTodaysPuzzle(nyt, now = Date.now()) {
+  const newest = nyt[0]?.id.slice('nyt-hard-'.length);
+  return !!newest && newest >= nytToday(now);
+}
+
 /** Asks the server to run the scraper now (api/sync-nyt.js). Returns the line to show the player. */
 export async function requestScrape({ fetchFn = fetch } = {}) {
   try {

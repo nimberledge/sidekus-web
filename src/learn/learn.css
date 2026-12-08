@@ -12,7 +12,7 @@
   top: 0;
   z-index: 2;
   display: grid;
-  grid-template-columns: 80px 1fr 80px;
+  grid-template-columns: 104px 1fr 104px;
   align-items: center;
   max-width: 560px;
   margin: 0 auto;
@@ -106,10 +106,21 @@ a.row { color: inherit; text-decoration: none; }
 .learn-card .seg button.on { background: var(--accent); color: var(--on-accent); }
 .learn-toggle { display: flex; align-items: center; gap: 10px; color: var(--muted); }
 .learn-toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
-.learn-link { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--surface-2); border-radius: 10px; color: inherit; text-decoration: none; }
+.learn-link { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface-2); border-radius: 10px; color: inherit; text-decoration: none; }
+.learn-link > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .learn-link small { color: var(--muted); }
+.learn-link .check {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  font-style: normal; font-weight: 700; font-size: 15px; border: 2px solid var(--surface); color: var(--on-accent);
+}
+.learn-link.done .check { background: var(--mark-center); border-color: var(--mark-center); }
+.learn-how { background: var(--surface) !important; }
+.learn-progress { margin: 0; color: var(--muted); font-size: 14px; text-align: center; }
+.learn-card h2 small { float: right; font-size: 14px; font-weight: 500; color: var(--muted); margin-top: 3px; }
+.learn-bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.learn-bar::before { content: ''; display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--mark-center); transition: width 0.4s; }
 .learn-body > .learn-link { background: var(--surface); }
-.learn-all { align-self: center; color: var(--accent); text-decoration: none; font-weight: 600; padding: 8px; }
+.learn-all { align-self: center; color: var(--accent); background: transparent; text-decoration: none; font-weight: 600; padding: 8px; }
 
 /* ---------- step nav ---------- */
 .learn-nav { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
@@ -119,3 +130,24 @@ a.row { color: inherit; text-decoration: none; }
 /* generous tap area without making the dots look big */
 .learn-nav .dot { position: relative; }
 .learn-nav .dot::after { content: ''; position: absolute; inset: -9px -3px; }
+
+/* ---------- "Your turn" exercise (the real game board and keypad) ---------- */
+.practice { display: flex; flex-direction: column; gap: 10px; }
+.practice-board { width: min(100%, 520px, max(280px, 100dvh - 330px)); margin: 0 auto; }
+.practice-what { margin: 0; line-height: 1.45; }
+/* Keep the prompt, board and keypad on one screen, like the game (square, so taps map right). */
+.practice-msg { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); font-size: 15px; }
+.practice-msg.bad { color: var(--bad); }
+.practice-msg.ok { color: var(--mark-center); font-weight: 600; }
+.practice .key { height: 52px; }
+.practice-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+/* ---------- How to play ---------- */
+.how-item { display: flex; flex-direction: column; gap: 6px; }
+.how-item h3 { margin: 0 0 2px; font-size: 16px; }
+.demo-strip { display: block; width: min(100%, calc(var(--n) * 64px)); height: auto; }
+.how-keys { line-height: 2; }
+kbd {
+  font: 13px ui-monospace, 'SF Mono', Menlo, monospace; padding: 2px 6px; border-radius: 5px;
+  background: var(--bg); border: 1px solid var(--surface-2); box-shadow: 0 1px 0 var(--surface-2);
+}

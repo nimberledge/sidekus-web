@@ -82,6 +82,7 @@
 /* ---------- base ---------- */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; margin: 0; }
+html { overscroll-behavior: none; touch-action: manipulation; }
 body {
   background: var(--bg);
   color: var(--text);
@@ -102,6 +103,8 @@ button {
   touch-action: manipulation;
 }
 button:disabled { opacity: 0.38; cursor: default; }
+@media (hover: hover) { button:not(:disabled):hover { filter: brightness(0.94); } }
+.sheet:focus { outline: none; }
 button.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 button.on { background: var(--accent); color: var(--on-accent); }
 button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -114,6 +117,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
   flex-direction: column;
   max-width: 560px;
   margin: 0 auto;
+  position: relative;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .top {
@@ -128,13 +132,15 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 .icon-btn { width: 44px; height: 44px; padding: 0; font-size: 20px; background: transparent; }
 
 .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding-bottom: 8px; }
-.board-wrap { position: relative; width: 100%; padding: 0 6px; }
+/* The board takes whatever space the header and controls leave (a size container, so no magic
+   numbers), and stays square: capping only its height would letterbox the grid and misplace taps.
+   With hints on, a fixed strip under it is kept free, so the board doesn't jump when a hint appears. */
+.board-wrap { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; padding: 0 6px; container-type: size; }
+.hints-on { --hint-room: 52px; }
+.board-box { position: relative; flex: none; margin: 0 auto; width: min(100cqw, 100cqh - var(--hint-room, 0px)); }
 .board {
   display: block;
   width: 100%;
-  /* Never let the board squeeze the controls off a short screen. */
-  max-height: calc(100dvh - 330px - var(--extra, 0px));
-  margin: 0 auto;
   aspect-ratio: 1;
   touch-action: none; /* drag-select must not scroll the page */
 }
@@ -170,7 +176,7 @@ text { text-anchor: middle; pointer-events: none; font-family: system-ui, -apple
 /* ---------- controls ---------- */
 .controls { display: flex; flex-direction: column; gap: 8px; padding: 0 8px; }
 .modes { display: grid; grid-template-columns: repeat(var(--tabs, 6), 1fr); gap: 3px; background: var(--surface); padding: 4px; border-radius: 12px; }
-.mode { padding: 8px 0; font-size: 13px; background: transparent; }
+.mode { min-height: 44px; padding: 8px 0; font-size: 13px; background: transparent; }
 .mode.on { background: var(--bg); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); font-weight: 600; }
 .mode-top.on { color: var(--mark-top); }
 .mode-center.on { color: var(--mark-center); }
@@ -196,20 +202,23 @@ text { text-anchor: middle; pointer-events: none; font-family: system-ui, -apple
 .actions button { padding: 11px 0; font-size: 15px; }
 
 /* ---------- hint bar ---------- */
+/* Fills the free space under the board (never more), and scrolls if the explanation is longer. */
 .hint-bar {
-  margin: 8px 2px 0; padding: 8px 8px 8px 12px; display: flex; align-items: center; gap: 10px;
+  flex: 0 1 auto; min-height: 44px; overflow-y: auto; overscroll-behavior: contain;
+  width: min(100cqw, 100cqh - var(--hint-room, 0px)); align-self: center; /* as wide as the board */
+  margin: 8px 0 0; padding: 8px 8px 8px 12px; display: flex; align-items: flex-start; gap: 10px;
   background: var(--surface); border-radius: 12px; border-left: 4px solid #f5a623;
   font-size: 14px; line-height: 1.35;
 }
-.hint-text { flex: 1; min-width: 0; max-height: 108px; overflow-y: auto; user-select: text; }
+.hint-text { flex: 1; min-width: 0; margin-block: auto; user-select: text; }
 .hint-text em { color: var(--muted); font-style: normal; }
-.hint-actions { display: flex; gap: 6px; flex: none; }
+.hint-actions { display: flex; gap: 6px; flex: none; position: sticky; top: 0; }
 .hint-actions button { padding: 8px 12px; font-size: 14px; white-space: nowrap; }
 .hint-actions button.x { background: transparent; color: var(--muted); padding: 8px 10px; }
 
 /* ---------- win overlay + toast ---------- */
 .win {
-  position: absolute; inset: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(3px); border-radius: 8px;
 }
 .win h2 { margin: 0; font-size: 34px; }
@@ -228,7 +237,7 @@ text { text-anchor: middle; pointer-events: none; font-family: system-ui, -apple
 }
 .sheet-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 6px; }
 .tabs { flex: 1; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 4px; background: var(--surface); padding: 4px; border-radius: 12px; }
-.tabs button { background: transparent; padding: 8px 0; font-size: 13px; }
+.tabs button { min-height: 44px; background: transparent; padding: 8px 0; font-size: 13px; }
 .tabs button.on { background: var(--bg); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
 .close { width: 40px; height: 40px; padding: 0; background: transparent; }
 .sheet-body { overflow-y: auto; padding: 4px 14px 18px; display: flex; flex-direction: column; gap: 8px; overscroll-behavior: contain; }
@@ -250,16 +259,25 @@ textarea {
 
 @media (max-height: 640px) {
   .key { height: 44px; }
-  .board { max-height: calc(100dvh - 290px - var(--extra, 0px)); }
 }
 
 /* ---------- "latest puzzle" banner ---------- */
-.has-banner { --extra: 46px; }
+/* Laid over the header (title and timer), next to the menu button, so it never shrinks the board. */
 .banner {
-  display: flex; align-items: center; gap: 8px; margin: 0 10px 2px; padding: 5px 5px 5px 14px;
-  background: var(--surface); border-radius: 12px; font-size: 14px;
+  position: absolute; z-index: 5; height: 44px;
+  top: calc(env(safe-area-inset-top) + 6px); left: calc(env(safe-area-inset-left) + 62px); right: calc(env(safe-area-inset-right) + 10px);
+  display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px;
+  background: var(--surface); border-radius: 12px; font-size: 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
 }
 .banner span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.banner button { padding: 7px 16px; }
+.banner button { padding: 7px 16px; height: 36px; }
 .banner button.x { padding: 7px 11px; background: transparent; color: var(--muted); }
 .tick.prog { color: var(--accent); }
+
+/* ---------- landscape: board on the left, controls on the right ---------- */
+@media (orientation: landscape) and (min-width: 640px) {
+  .app { max-width: 1100px; }
+  .stage { flex-direction: row; align-items: stretch; gap: 12px; padding: 0 10px 8px; }
+  .controls { width: min(360px, 42vw); flex: none; justify-content: center; padding: 0; }
+  .key { height: clamp(40px, 9dvh, 64px); }
+}

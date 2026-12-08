@@ -2,6 +2,17 @@
 
 Mobile-first React port of [sidekus](../sidekus): a sudoku interface built around drag-to-select and several kinds of pencil-marking. Installable as a PWA and works offline.
 
+<p>
+  <img src="docs/screenshots/phone-play.png" width="250" alt="A game in progress: digits, Top and Center pencil marks, coloured cells">
+  <img src="docs/screenshots/phone-hint.png" width="250" alt="A hint: the highlighted box and the explanation under the board">
+  <img src="docs/screenshots/exercise.png" width="250" alt="A Learn exercise: find the X-Wing with auto candidates on">
+</p>
+<p>
+  <img src="docs/screenshots/tablet-landscape.png" width="520" alt="Landscape layout on a tablet: board on the left, controls on the right">
+  <img src="docs/screenshots/learn.png" width="185" alt="The Learn page with progress per level">
+  <img src="docs/screenshots/how-to-play.png" width="185" alt="How to play">
+</p>
+
 ## Run it
 
 ```
@@ -10,21 +21,27 @@ npm run dev        # http://localhost:5173
 npm run dev:lan    # same, reachable from your phone on the same wifi
 npm test           # solver + game-logic tests
 npm run build      # static site in dist/
+npm run screenshots  # rebuild, then regenerate docs/screenshots/ (Playwright WebKit)
 ```
+
+Playwright is a dev dependency for the screenshots (and for checking the layout on phone, tablet and desktop shapes). The first time, fetch its browser with `npx playwright install webkit`. The script serves the production build, seeds a game in progress in `localStorage`, and captures each view, so the images don't depend on whatever you were playing.
 
 ## Using it
 
 - **Drag** across cells to select them (a tap selects one). **Multi** keeps adding to the selection; Ctrl/Shift-click does the same on desktop.
-- Modes: **Digit**, **Top**, **Center**, **Bottom** and **Grid** pencil marks (four independent layers; Grid is NYT style, each digit in a fixed spot), and **Color** for cell shading.
-- **Auto** (NYT-style auto candidates) fills every empty cell with the digits its row, column and box allow, using Grid marks if enabled (pick another in Settings). Entering a mark in that mode strikes or restores a candidate; your own marks of that kind are hidden, not deleted. The button can be hidden in Menu → Puzzle.
+- Modes: **Digit**, **Top**, **Center**, **Bottom** and **Grid** pencil marks (four independent layers; Grid is NYT style, each digit in a fixed spot), and **Color** for cell shading. A fresh install shows Digit, Top, Center and Color; Bottom and Grid are switched on in Settings.
+- **Auto** (NYT-style auto candidates, off by default) fills every empty cell with the digits its row, column and box allow, in Center marks (pick another kind in Settings). Entering a mark in that mode strikes or restores a candidate; your own marks of that kind are hidden, not deleted. The button can be hidden in Menu → Puzzle.
 - Pencil marks toggle: if every selected cell already has the mark it's removed, otherwise it's added to all of them.
 - **Erase** peels one layer per press: digit, then marks, then colour.
-- **Hint** points at the next logical step: where to look first, then why, then the step after. It never edits the board and ignores pencil marks.
+- **Hint** points at the next logical step: where to look first, then why, then the step after. It never edits the board and ignores pencil marks. The board keeps its size while a hint shows: with hints enabled a strip under it is kept free, and the hint bar grows into the free space and scrolls if needed.
 - Random puzzles come in four tiers by the hardest technique needed: Easy, Medium, Hard and Brutal.
-- Menu tabs: **Puzzle** (show timer, enable hints, show the Auto button, reset), **New** (random puzzles generated with a unique solution, or paste your own: 81 cells, `.` or `0` for blank), **Library**, **Learn** (interactive lessons), **Stats** (solve history; `*` marks a solve where a hint was used; Reset puzzle clears that) and **Settings**.
+- Menu tabs: **Puzzle** (show timer, enable hints, show the Auto button, reset), **New** (random puzzles generated with a unique solution, or paste your own: 81 cells, `.` or `0` for blank), **Library**, **Learn** (How to play, and the lessons with your progress), **Stats** (solve history; `*` marks a solve where a hint was used; Reset puzzle clears that) and **Settings**.
+- **How to play** (`#/how`) shows every board style (selection, digits, each pencil-mark kind, colours, Auto, the hint overlay) drawn with the game's own cell renderer, plus the buttons and keys.
+- **Learn** (`#/learn`): each lesson walks through a technique on a real position, then **Your turn** gives a different real position to solve on the game board: singles are placed with Auto off, eliminations are struck with Auto candidates on. Clearing it marks the lesson done (saved in `localStorage` as `learned`); the Learn page and the menu show progress.
 - Settings: light / dark / system theme, which entry modes are shown, which marks display auto candidates, show repeats (on by default), highlight matching digits, auto-remove pencil marks.
 - Progress, timer, settings and solve history are saved in `localStorage`.
-- Opening the app on a new day shows a banner offering the latest NYT puzzle. Each puzzle keeps its own progress and timer (the 40 most recent are parked in `localStorage`), so switching never loses a half-finished grid.
+- Layout: the board takes all the space the header and controls leave, and stays square so taps land on the cell you see. In landscape (tablets, laptops, a turned phone) the controls move to the right of the board.
+- Opening the app on a new day shows a banner offering the latest NYT puzzle. It sits over the header, next to the menu button, so it doesn't change the board's size. Each puzzle keeps its own progress and timer (the 40 most recent are parked in `localStorage`), so switching never loses a half-finished grid.
 
 Desktop keys: `1-9` in the current mode, `Shift+digit` top, `Alt+digit` center, `Alt+Shift+digit` bottom, `Space` cycles mode, `Backspace` erase, `H` hint, `Esc` clears the hint and selection, arrows move (Shift extends), `Ctrl+Z` / `Ctrl+Y` undo / redo.
 
@@ -32,7 +49,7 @@ Desktop keys: `1-9` in the current mode, `Shift+digit` top, `Alt+digit` center, 
 
 - `src/lib/` is the game logic, free of React: state and undo (`game.js`), auto candidates (`auto.js`), hints (`hint.js`), the generator (`generate.js`) and the technique-by-technique solver (`human/`).
 - `src/components/` is the board, controls, hint bar and menu.
-- `src/learn/` holds the lessons (`#/learn`). `lessons.js` is the catalogue; each example is derived from the solver on a real puzzle.
+- `src/learn/` holds the lessons (`#/learn`) and How to play (`#/how`). `lessons.js` is the catalogue; each example is derived from the solver on a real puzzle. `exercises.js` holds each lesson's practice puzzle (picked by `node scripts/find-exercises.mjs`) and `practice.js` checks the player's moves.
 - `api/` is the one server function, for Sync NYT.
 
 ## Adding another pencil-mark kind
@@ -48,7 +65,7 @@ Desktop keys: `1-9` in the current mode, `Shift+digit` top, `Alt+digit` center, 
 - `src/data/starter.json` ships with the app.
 - `src/data/nyt-daily.json` is appended to every day by the `Scrape NYT Hard` GitHub Action (`scripts/scrape-nyt.mjs`, scheduled every 3 hours at :17 UTC, also runnable by hand from the Actions tab). GitHub often delays or drops scheduled runs, so use **Sync NYT** if a puzzle is missing. Each puzzle is checked for a unique solution that matches NYT's own before it is saved. The newest entry is the default puzzle on a fresh install.
 - The history in `nyt-daily.json` (2023-05-13 onward) was backfilled with `node scripts/backfill-nyt.mjs <folder>` from [Abbe98/nyt-sudoku-scraper](https://github.com/Abbe98/nyt-sudoku-scraper). Every dated puzzle is kept, even though NYT re-serves puzzles: 482 of the 1,273 repeat an earlier date's puzzle (Tuesday repeats Monday almost every week; others come back months later). Dates in that archive were scrape dates, so a few can be a day off; the daily scraper uses NYT's own `print_date`, replaces a stored entry if NYT disagrees, and is authoritative from here on.
-- **Sync NYT** (Menu → Library) starts the scrape workflow by hand, via the Vercel function `api/sync-nyt.js`. It needs `GITHUB_DISPATCH_TOKEN` set in the Vercel project: a fine-grained GitHub token limited to this repo, with Actions read and write. It skips if a run started in the last 5 minutes.
+- **Sync NYT** (Menu → Library) starts the scrape workflow by hand, via the Vercel function `api/sync-nyt.js`. The button is disabled once the library holds the puzzle for today's date in New York (NYT's calendar), so it can't trigger runs that would find nothing. It needs `GITHUB_DISPATCH_TOKEN` set in the Vercel project: a fine-grained GitHub token limited to this repo, with Actions read and write. It skips if a run started in the last 5 minutes.
 - **Syncing on the phone.** A home-screen PWA only picks up new code when its service worker updates, which iOS does late and unreliably, so the app doesn't depend on that for puzzles. Each build also publishes `nyt-daily.json` next to the app (`publishDaily` in `vite.config.js`; never precached by the service worker). The app fetches it on launch and when you come back to it (at most every 30 minutes), and **Menu → Library → Sync library** forces it. New puzzles are cached in `localStorage` (`sidekus:v1:nytSync`), so they survive offline launches. A new puzzle therefore shows up once the scrape commit has been deployed (Vercel builds on every push); a failed or offline sync just keeps what you have.
 - `src/data/nyt.json` is an optional local back-catalogue (the older scraped archive). It is **gitignored**, so it is not pushed or deployed unless you remove that line in `.gitignore`. The app works without it.
 

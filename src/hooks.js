@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { load, save } from './lib/storage.js';
-import { MODES } from './lib/game.js';
 import { sanitizeModes } from './lib/modes.js';
 import { NYT_BUNDLED } from './lib/library.js';
 import { extrasOver, fetchRemoteNyt, isEntry, mergeNyt } from './lib/nytsync.js';
@@ -14,8 +13,10 @@ export const DEFAULT_SETTINGS = {
   hints: true, // show the Hint button (points at the next logical step)
   autoButton: true, // show the Auto button; hiding it also turns auto candidates off
   autoCandidates: false, // NYT-style: show every candidate row/column/box allows
-  autoKind: null, // mark kind that shows them; null = Grid if enabled, else the first enabled
-  modes: [...MODES], // entry modes shown on the mode bar (Digit is always on, plus at least one pencil-mark kind)
+  autoKind: 'center', // mark kind that shows them; if that kind is hidden: Grid if enabled, else the first enabled
+  // Entry modes shown on the mode bar (Digit is always on, plus at least one pencil-mark kind).
+  // New installs start simple: Top and Center marks; Bottom and Grid can be switched on in Settings.
+  modes: ['digit', 'top', 'center', 'color'],
 };
 
 export function useSettings() {
@@ -115,22 +116,19 @@ export function useNytLibrary() {
 }
 
 /**
- * Stopwatch that accumulates only while `running`. `read()` returns elapsed ms;
- * the returned `tick` changes twice a second so callers re-render to show it.
+ * Stopwatch that accumulates only while `running`. `read()` returns elapsed ms. It never re-renders
+ * its owner: the on-screen clock is <Clock>, which ticks by itself.
  */
 export function useStopwatch(initialMs, running) {
   const acc = useRef(initialMs);
   const startedAt = useRef(null);
-  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     if (!running) return undefined;
     startedAt.current = performance.now();
-    const id = setInterval(() => setTick((n) => n + 1), 500);
     return () => {
       acc.current += performance.now() - startedAt.current;
       startedAt.current = null;
-      clearInterval(id);
     };
   }, [running]);
 
@@ -141,8 +139,17 @@ export function useStopwatch(initialMs, running) {
   const set = useCallback((ms) => {
     acc.current = ms;
     if (startedAt.current != null) startedAt.current = performance.now();
-    setTick((n) => n + 1);
   }, []);
 
-  return { read, set, tick };
+  return useMemo(() => ({ read, set }), [read, set]);
+}
+
+/** Shows `read()` as m:ss, re-rendering only itself, once a second while `running`. */
+export function useTicking(running) {
+  const [, setN] = useState(0);
+  useEffect(() => {
+    if (!running) return undefined;
+    const id = setInterval(() => setN((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [running]);
 }

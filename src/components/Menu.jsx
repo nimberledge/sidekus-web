@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { STARTER } from '../lib/library.js';
 import { TIERS } from '../lib/generate.js';
 import { parsePuzzle } from '../lib/puzzle.js';
 import { countSolutions } from '../lib/solver.js';
 import { formatTime } from '../lib/puzzle.js';
-import { requestScrape } from '../lib/nytsync.js';
+import { hasTodaysPuzzle, requestScrape } from '../lib/nytsync.js';
 import { LESSONS } from '../learn/lessons.js';
+import { loadDone } from '../learn/progress.js';
 import { MARK_KINDS, MODES } from '../lib/game.js';
 import { autoMarkKind } from '../lib/auto.js';
 import { canDisable, toggleMode } from '../lib/modes.js';
@@ -50,8 +51,30 @@ export default function Menu({ open, tab, setTab, onClose, settings, updateSetti
   const [nytShown, setNytShown] = useState(NYT_PAGE);
 
   const solvedIds = useMemo(() => new Set(solves.map((s) => s.id)), [solves]);
+  const sheet = useRef(null);
+
+  // A modal sheet: take focus while open, close on Esc, and hand focus back to whatever had it.
+  useEffect(() => {
+    if (!open) return undefined;
+    const before = document.activeElement;
+    sheet.current?.focus();
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'Tab' && sheet.current && !sheet.current.contains(document.activeElement)) {
+        e.preventDefault();
+        sheet.current.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      before?.focus?.();
+    };
+  }, [open, onClose]);
 
   if (!open) return null;
+  const haveToday = tab === 'Library' && hasTodaysPuzzle(nyt);
+  const learned = tab === 'Learn' ? loadDone() : null;
 
   const syncNyt = async () => {
     setScrape({ busy: true, message: '' });
@@ -88,7 +111,7 @@ export default function Menu({ open, tab, setTab, onClose, settings, updateSetti
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label="Menu" tabIndex={-1} ref={sheet} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <div className="tabs">
             {TABS.map((t) => (
@@ -165,11 +188,12 @@ export default function Menu({ open, tab, setTab, onClose, settings, updateSetti
               <p className={syncStatus.state === 'error' ? 'error' : 'muted'} role="status">
                 {syncLine(syncedAt, syncStatus, nyt[0])}
               </p>
-              <button onClick={syncNyt} disabled={scrape.busy}>
+              <button onClick={syncNyt} disabled={scrape.busy || haveToday}>
                 {scrape.busy ? 'Asking…' : 'Sync NYT'}
               </button>
               <p className="muted" role="status">
-                {scrape.message || "Today's puzzle missing? This fetches it from NYT."}
+                {scrape.message ||
+                  (haveToday ? "Today's puzzle is already in the library." : "Today's puzzle missing? This fetches it from NYT.")}
               </p>
 
               <h3>Starter puzzles</h3>
@@ -186,16 +210,28 @@ export default function Menu({ open, tab, setTab, onClose, settings, updateSetti
             </>
           )}
 
-          {tab === 'Learn' &&
-            LESSONS.map((l) => (
-              <a key={l.slug} className="row pick" href={`#/learn/${l.slug}`}>
+          {tab === 'Learn' && (
+            <>
+              <a className="row pick" href="#/how">
                 <span>
-                  {l.title}
-                  <small>{l.blurb}</small>
+                  How to play
+                  <small>Selecting, the pencil-mark styles, colours, Auto and Hint</small>
                 </span>
-                <small>{l.level}</small>
               </a>
-            ))}
+              <h3>
+                Lessons ({learned.size}/{LESSONS.length} done)
+              </h3>
+              {LESSONS.map((l) => (
+                <a key={l.slug} className="row pick" href={`#/learn/${l.slug}`}>
+                  <span>
+                    {l.title}
+                    <small>{l.blurb}</small>
+                  </span>
+                  {learned.has(l.slug) ? <b className="tick">done</b> : <small>{l.level}</small>}
+                </a>
+              ))}
+            </>
+          )}
 
           {tab === 'Stats' && (
             <>

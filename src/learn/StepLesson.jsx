@@ -24,7 +24,7 @@ const Paragraphs = ({ items = [], className }) =>
   ));
 
 /** Steps through a built lesson (see common.js for the page format). */
-export default function StepLesson({ lesson, initialStep = 0, initialToggle = false }) {
+export default function StepLesson({ lesson, initialStep = 0, initialToggle = false, onFinish }) {
   const { pages, state } = lesson;
   const last = pages.length - 1;
   const [step, setStep] = useState(Math.min(Math.max(initialStep, 0), last));
@@ -97,9 +97,15 @@ export default function StepLesson({ lesson, initialStep = 0, initialToggle = fa
             <button key={i} role="tab" aria-selected={i === step} aria-label={`Step ${i + 1}`} className={i === step ? 'dot on' : 'dot'} onClick={() => go(i)} />
           ))}
         </div>
-        <button className="primary" onClick={() => go(step + 1)} disabled={step === last}>
-          Next →
-        </button>
+        {step === last && onFinish ? (
+          <button className="primary" onClick={onFinish}>
+            Your turn →
+          </button>
+        ) : (
+          <button className="primary" onClick={() => go(step + 1)} disabled={step === last}>
+            Next →
+          </button>
+        )}
       </nav>
     </>
   );

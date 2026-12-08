@@ -42,7 +42,8 @@ function MarkText({ kind, mask }) {
   );
 }
 
-const Cell = memo(function Cell({ i, val, top, center, bottom, grid, color, given, conflict, selected, match, hint }) {
+/** One board cell. Exported for the How to play page, which draws strips of cells with it. */
+export const Cell = memo(function Cell({ i, val, top, center, bottom, grid, color, given, conflict, selected, match, hint }) {
   const x = (i % 9) * S;
   const y = ((i / 9) | 0) * S;
   return (
@@ -69,7 +70,7 @@ const Cell = memo(function Cell({ i, val, top, center, bottom, grid, color, give
 });
 
 /** Union outline of the selection: draw only the edges that border an unselected cell. */
-function selectionPath(sel) {
+export function selectionPath(sel) {
   if (!sel.length) return '';
   const set = new Set(sel);
   let d = '';
@@ -104,9 +105,12 @@ export default function Board({ state, given, conflicts, matches, hint, sel, set
   const outline = useMemo(() => selectionPath(sel), [sel]);
 
   const toCell = (e) => {
+    // The grid is drawn square and centred in the element (SVG's default preserveAspectRatio), so map
+    // through that square even if CSS ever makes the element itself non-square.
     const rect = e.currentTarget.getBoundingClientRect();
-    const fx = (((e.clientX - rect.left) / rect.width) * VB - PAD) / S;
-    const fy = (((e.clientY - rect.top) / rect.height) * VB - PAD) / S;
+    const side = Math.min(rect.width, rect.height);
+    const fx = (((e.clientX - rect.left - (rect.width - side) / 2) / side) * VB - PAD) / S;
+    const fy = (((e.clientY - rect.top - (rect.height - side) / 2) / side) * VB - PAD) / S;
     return [fx, fy];
   };
 

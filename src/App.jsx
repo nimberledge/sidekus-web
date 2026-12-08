@@ -11,9 +11,15 @@ import { autoMarkKind, candidateMasks } from './lib/auto.js';
 import { findConflicts, formatTime, isSolved, maskHas } from './lib/puzzle.js';
 import { generateTier } from './lib/generate.js';
 import { load, save } from './lib/storage.js';
-import { useNytLibrary, usePageVisible, useSettings, useStopwatch, useTheme } from './hooks.js';
+import { useNytLibrary, usePageVisible, useSettings, useStopwatch, useTheme, useTicking } from './hooks.js';
 
 const DIGIT_CODE = /^(?:Digit|Numpad)([1-9])$/;
+
+/** The header clock. Ticks on its own so the rest of the app doesn't re-render every second. */
+function Clock({ read, running }) {
+  useTicking(running);
+  return formatTime(read());
+}
 const NO_CONFLICTS = new Uint8Array(81);
 
 function initialSession() {
@@ -57,7 +63,8 @@ export default function App() {
   const { vals } = game.present;
   const solved = isSolved(vals);
   const visible = usePageVisible();
-  const clock = useStopwatch(session.ms, visible && !solved && !menuOpen);
+  const running = visible && !solved && !menuOpen;
+  const clock = useStopwatch(session.ms, running);
   const recorded = useRef(solved); // a puzzle restored already-solved must not log a second time
 
   // Offer the newest NYT puzzle unless we're on it, solved it, or waved it away.
@@ -74,9 +81,23 @@ export default function App() {
   }, [menuOpen, solved, game.present, meta]);
 
   // --- persistence -----------------------------------------------------------
+  // Save on every edit; the running time only every few seconds and when the app is hidden or closed,
+  // not on every tick of the clock.
+  const readClock = clock.read;
+  const saveCurrent = useRef(null);
+  saveCurrent.current = () => save('current', { meta, present: game.present, ms: readClock(), hinted });
+  useEffect(() => saveCurrent.current(), [meta, game.present, hinted]);
   useEffect(() => {
-    save('current', { meta, present: game.present, ms: clock.read(), hinted });
-  }, [meta, game.present, hinted, clock.tick, clock]);
+    const flush = () => saveCurrent.current();
+    const id = setInterval(flush, 5000);
+    document.addEventListener('visibilitychange', flush);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', flush);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, []);
   useEffect(() => save('solves', solves), [solves]);
   useEffect(() => save('dismissed', dismissed), [dismissed]);
 
@@ -193,6 +214,8 @@ export default function App() {
     setMenuOpen(false);
   }, [clock]);
 
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+
   // --- hints ------------------------------------------------------------------
   // One button, three presses: highlight -> explain -> assume that step is done and show the next.
   const onHint = useCallback(() => {
@@ -235,6 +258,7 @@ export default function App() {
       const m = DIGIT_CODE.exec(e.code);
       if (m && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
+        if (e.repeat) return; // holding a key would toggle the digit on and off and flood the undo history
         const d = Number(m[1]);
         // Modifier shortcuts mirror the old desktop app: Shift = top, Alt = center, Alt+Shift = bottom.
         const kind = e.altKey && e.shiftKey ? 'bottom' : e.altKey ? 'center' : e.shiftKey ? 'top' : null;
@@ -271,10 +295,9 @@ export default function App() {
   }, [menuOpen, press, erase, sel, modes, onHint, settings.hints]);
 
   return (
-    <div
-      className={`app${showBanner ? ' has-banner' : ''}`}
-      style={hint ? { '--extra': `${(showBanner ? 46 : 0) + (hint.level === 1 ? 58 : 132)}px` } : undefined}
-    >
+    // The board's size never depends on whether a hint is showing: with hints on, a fixed strip of room is
+    // kept below it (see --hint-room in styles.css) and the hint bar grows into whatever space is free.
+    <div className={`app${settings.hints ? ' hints-on' : ''}`}>
       <header className="top">
         <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label="Open menu">
           ☰
@@ -283,13 +306,13 @@ export default function App() {
           <strong>{meta.name}</strong>
         </div>
         <div className="timer" aria-live="off">
-          {settings.showTimer && formatTime(clock.read())}
+          {settings.showTimer && <Clock read={clock.read} running={running} />}
         </div>
       </header>
 
       {showBanner && (
         <div className="banner" role="status">
-          <span>Latest NYT Hard · {latest.name}</span>
+          <span title="Latest NYT Hard puzzle">NYT · {latest.name}</span>
           <button className="primary" onClick={() => startPuzzle(latest)}>
             {latestInProgress ? 'Resume' : 'Play'}
           </button>
@@ -301,7 +324,24 @@ export default function App() {
 
       <main className="stage">
         <div className="board-wrap">
-          <Board state={shown} given={game.given} conflicts={conflicts} matches={matches} hint={hintCells} sel={sel} setSel={setSel} multi={multi} />
+          <div className="board-box">
+            <Board state={shown} given={game.given} conflicts={conflicts} matches={matches} hint={hintCells} sel={sel} setSel={setSel} multi={multi} />
+            {solved && (
+              <div className="win" role="status">
+                <h2>Solved!</h2>
+                <p>{formatTime(clock.read())}</p>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    setMenuTab('New');
+                    setMenuOpen(true);
+                  }}
+                >
+                  Next puzzle
+                </button>
+              </div>
+            )}
+          </div>
           {hint && (
             <HintBar
               hint={hint}
@@ -309,22 +349,6 @@ export default function App() {
               onNext={onHint}
               onClose={() => setHint(null)}
             />
-          )}
-
-          {solved && (
-            <div className="win" role="status">
-              <h2>Solved!</h2>
-              <p>{formatTime(clock.read())}</p>
-              <button
-                className="primary"
-                onClick={() => {
-                  setMenuTab('New');
-                  setMenuOpen(true);
-                }}
-              >
-                Next puzzle
-              </button>
-            </div>
           )}
         </div>
 
@@ -356,7 +380,7 @@ export default function App() {
         open={menuOpen}
         tab={menuTab}
         setTab={setMenuTab}
-        onClose={() => setMenuOpen(false)}
+        onClose={closeMenu}
         settings={settings}
         updateSettings={updateSettings}
         onLoad={startPuzzle}
