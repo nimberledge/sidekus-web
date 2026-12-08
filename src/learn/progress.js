@@ -1,4 +1,4 @@
-// Which lessons' "Your turn" exercises have been cleared. Stored as { slug: timestamp }.
+// Which lessons have been finished (the last page's Place / Remove button pressed). Stored as { slug: timestamp }.
 import { load, save } from '../lib/storage.js';
 import { LESSONS } from './lessons.js';
 

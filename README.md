@@ -5,7 +5,7 @@ Mobile-first React port of [sidekus](../sidekus): a sudoku interface built aroun
 <p>
   <img src="docs/screenshots/phone-play.png" width="250" alt="A game in progress: digits, Top and Center pencil marks, coloured cells">
   <img src="docs/screenshots/phone-hint.png" width="250" alt="A hint: the highlighted box and the explanation under the board">
-  <img src="docs/screenshots/exercise.png" width="250" alt="A Learn exercise: find the X-Wing with auto candidates on">
+  <img src="docs/screenshots/lesson.png" width="250" alt="A Learn lesson: the X-Wing, step by step">
 </p>
 <p>
   <img src="docs/screenshots/tablet-landscape.png" width="520" alt="Landscape layout on a tablet: board on the left, controls on the right">
@@ -37,7 +37,7 @@ Playwright is a dev dependency for the screenshots (and for checking the layout 
 - Random puzzles come in four tiers by the hardest technique needed: Easy, Medium, Hard and Brutal.
 - Menu tabs: **Puzzle** (show timer, enable hints, show the Auto button, reset), **New** (random puzzles generated with a unique solution, or paste your own: 81 cells, `.` or `0` for blank), **Library**, **Learn** (How to play, and the lessons with your progress), **Stats** (solve history; `*` marks a solve where a hint was used; Reset puzzle clears that) and **Settings**.
 - **How to play** (`#/how`) shows every board style (selection, digits, each pencil-mark kind, colours, Auto, the hint overlay) drawn with the game's own cell renderer, plus the buttons and keys.
-- **Learn** (`#/learn`): each lesson walks through a technique on a real position, then **Your turn** gives a different real position to solve on the game board: singles are placed with Auto off, eliminations are struck with Auto candidates on. Clearing it marks the lesson done (saved in `localStorage` as `learned`); the Learn page and the menu show progress.
+- **Learn** (`#/learn`): each lesson walks through a technique on a real position. Pressing the last page's button (Place the digit / Remove them) marks the lesson done (saved in `localStorage` as `learned`); the Learn page and the menu show progress.
 - Settings: light / dark / system theme, which entry modes are shown, which marks display auto candidates, show repeats (on by default), highlight matching digits, auto-remove pencil marks.
 - Progress, timer, settings and solve history are saved in `localStorage`.
 - Layout: the board takes all the space the header and controls leave, and stays square so taps land on the cell you see. In landscape (tablets, laptops, a turned phone) the controls move to the right of the board.
@@ -49,7 +49,7 @@ Desktop keys: `1-9` in the current mode, `Shift+digit` top, `Alt+digit` center, 
 
 - `src/lib/` is the game logic, free of React: state and undo (`game.js`), auto candidates (`auto.js`), hints (`hint.js`), the generator (`generate.js`) and the technique-by-technique solver (`human/`).
 - `src/components/` is the board, controls, hint bar and menu.
-- `src/learn/` holds the lessons (`#/learn`) and How to play (`#/how`). `lessons.js` is the catalogue; each example is derived from the solver on a real puzzle. `exercises.js` holds each lesson's practice puzzle (picked by `node scripts/find-exercises.mjs`) and `practice.js` checks the player's moves.
+- `src/learn/` holds the lessons (`#/learn`) and How to play (`#/how`). `lessons.js` is the catalogue; each example is derived from the solver on a real puzzle.
 - `api/` is the one server function, for Sync NYT.
 
 ## Adding another pencil-mark kind

@@ -131,17 +131,6 @@ a.row { color: inherit; text-decoration: none; }
 .learn-nav .dot { position: relative; }
 .learn-nav .dot::after { content: ''; position: absolute; inset: -9px -3px; }
 
-/* ---------- "Your turn" exercise (the real game board and keypad) ---------- */
-.practice { display: flex; flex-direction: column; gap: 10px; }
-.practice-board { width: min(100%, 520px, max(280px, 100dvh - 330px)); margin: 0 auto; }
-.practice-what { margin: 0; line-height: 1.45; }
-/* Keep the prompt, board and keypad on one screen, like the game (square, so taps map right). */
-.practice-msg { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); font-size: 15px; }
-.practice-msg.bad { color: var(--bad); }
-.practice-msg.ok { color: var(--mark-center); font-weight: 600; }
-.practice .key { height: 52px; }
-.practice-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-
 /* ---------- How to play ---------- */
 .how-item { display: flex; flex-direction: column; gap: 6px; }
 .how-item h3 { margin: 0 0 2px; font-size: 16px; }

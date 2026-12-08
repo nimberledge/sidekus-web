@@ -172,7 +172,7 @@ export default function HowToPlay() {
         <a className="learn-link" href="#/learn">
           <span>
             <b>Learn the techniques →</b>
-            <small>From a Full House to an XY-Wing, each with a position to try yourself.</small>
+            <small>From a Full House to an XY-Wing, step by step on real puzzles.</small>
           </span>
         </a>
       </main>

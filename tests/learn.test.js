@@ -198,3 +198,7 @@ test('xy-wing: pivot and pincers have the shape the lesson describes', () => {
   assert.ok(SEES[pivot][one] && SEES[pivot][two]);
   for (const { cell, digit } of step.eliminations) assert.ok(digit === z && SEES[cell][one] && SEES[cell][two]);
 });
+
+test('every lesson ends on a page with a button, which is what marks it done', () => {
+  for (const { slug } of LESSONS) assert.ok(BUILT[slug].pages.at(-1).apply, slug);
+});

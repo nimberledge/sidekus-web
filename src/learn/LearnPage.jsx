@@ -1,9 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import StepLesson from './StepLesson.jsx';
-import Practice from './Practice.jsx';
 import { LESSONS } from './lessons.js';
 import { BUILDERS } from './build.js';
-import { loadDone } from './progress.js';
+import { loadDone, markDone } from './progress.js';
 import { useSettings, useTheme } from '../hooks.js';
 import './learn.css';
 
@@ -26,25 +25,13 @@ function LessonLink({ lesson, prefix = '', done = false }) {
   );
 }
 
-function Lesson({ slug, initialStep, initialToggle, practice }) {
+function Lesson({ slug, initialStep, initialToggle }) {
   const lesson = useMemo(() => BUILDERS[slug](), [slug]);
-  const entry = LESSONS.find((l) => l.slug === slug);
   const next = LESSONS[LESSONS.findIndex((l) => l.slug === slug) + 1];
-  const [phase, setPhase] = useState(practice ? 'try' : 'walk');
-  const [done, setDone] = useState(() => loadDone().has(slug));
   return (
     <>
-      {phase === 'walk' ? (
-        <StepLesson lesson={lesson} initialStep={initialStep} initialToggle={initialToggle} onFinish={() => setPhase('try')} />
-      ) : (
-        <>
-          <Practice lesson={entry} onDone={() => setDone(true)} />
-          <button className="learn-all" onClick={() => setPhase('walk')}>
-            ← Back to the explanation
-          </button>
-        </>
-      )}
-      {next && (done || phase === 'try') && <LessonLink lesson={next} prefix="Next lesson: " />}
+      <StepLesson lesson={lesson} initialStep={initialStep} initialToggle={initialToggle} onComplete={() => markDone(slug)} />
+      {next && <LessonLink lesson={next} prefix="Next lesson: " />}
       <a className="learn-all" href="#/learn">
         All lessons
       </a>
@@ -63,7 +50,7 @@ function Index() {
         </span>
       </a>
       <p className="learn-progress">
-        {done.size} of {LESSONS.length} lessons done. Each one ends with a position to solve yourself.
+        {done.size} of {LESSONS.length} lessons done.
       </p>
       {LEVELS.map((level) => {
         const lessons = LESSONS.filter((l) => l.level === level);
@@ -107,7 +94,6 @@ export default function LearnPage({ topic, params }) {
             slug={entry.slug}
             initialStep={Number(params?.get('step')) || 0}
             initialToggle={params?.get('marks') === '1'}
-            practice={params?.get('try') === '1'}
           />
         ) : (
           <Index />

@@ -75,7 +75,7 @@ await shot('phone-hint', phone, '#/', async (p) => {
 await shot('tablet-landscape', tablet, '#/', (p) => tapCell(p, 50));
 await shot('how-to-play', phone, '#/how');
 await shot('learn', phone, '#/learn');
-await shot('exercise', phone, '#/learn/x-wing?try=1', (p) => p.getByText('Show me').click());
+await shot('lesson', phone, '#/learn/x-wing?step=2');
 
 await browser.close();
 await server.close();
