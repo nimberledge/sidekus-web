@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/sync-nyt.js';
-import { requestScrape } from '../src/lib/nytsync.js';
+import { SCRAPE_COOLDOWN_MS, cooldownLeft, requestScrape } from '../src/lib/nytsync.js';
 
 async function call({ method = 'POST', token = 'test', lastRun = null } = {}) {
   const realFetch = globalThis.fetch;
@@ -42,6 +42,23 @@ test('refuses GETs and a missing token without calling GitHub', async () => {
 });
 
 test('the button reports failure rather than throwing', async () => {
-  const message = await requestScrape({ fetchFn: async () => { throw new Error('offline'); } });
+  const { message, counted } = await requestScrape({ fetchFn: async () => { throw new Error('offline'); } });
   assert.match(message, /Couldn't start/);
+  assert.equal(counted, false);
+});
+
+test('only an answer from the server starts the cool-down', async () => {
+  const reply = (status) => async () => ({ ok: true, json: async () => ({ status }) });
+  assert.equal((await requestScrape({ fetchFn: reply('started') })).counted, true);
+  assert.equal((await requestScrape({ fetchFn: reply('recent') })).counted, true);
+  assert.equal((await requestScrape({ fetchFn: reply('nope') })).counted, false);
+});
+
+test('cooldownLeft counts down, and ignores nothing / expired / future timestamps', () => {
+  const now = 1_000_000_000_000;
+  assert.equal(cooldownLeft(now, now), SCRAPE_COOLDOWN_MS);
+  assert.equal(cooldownLeft(now - 60_000, now), SCRAPE_COOLDOWN_MS - 60_000);
+  assert.equal(cooldownLeft(now - SCRAPE_COOLDOWN_MS, now), 0);
+  assert.equal(cooldownLeft(null, now), 0);
+  assert.equal(cooldownLeft(now + 5000, now), 0);
 });

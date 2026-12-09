@@ -4,7 +4,8 @@ import { TIERS } from '../lib/generate.js';
 import { parsePuzzle } from '../lib/puzzle.js';
 import { countSolutions } from '../lib/solver.js';
 import { formatTime } from '../lib/puzzle.js';
-import { hasTodaysPuzzle, requestScrape } from '../lib/nytsync.js';
+import { cooldownLeft, hasTodaysPuzzle, requestScrape } from '../lib/nytsync.js';
+import { load, save } from '../lib/storage.js';
 import { LESSONS } from '../learn/lessons.js';
 import { loadDone } from '../learn/progress.js';
 import { MARK_KINDS, MODES } from '../lib/game.js';
@@ -49,6 +50,15 @@ export default function Menu({ open, tab, setTab, onClose, settings, updateSetti
   const [error, setError] = useState('');
   const [scrape, setScrape] = useState({ busy: false, message: '' });
   const [nytShown, setNytShown] = useState(NYT_PAGE);
+  // When this device last asked for a scrape. Persisted, so closing and reopening the PWA doesn't reset the cool-down.
+  const [lastScrape, setLastScrape] = useState(() => load('lastScrape', null));
+  const [now, setNow] = useState(() => Date.now());
+  const waitMs = cooldownLeft(lastScrape, now);
+  useEffect(() => {
+    if (!waitMs) return undefined;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [waitMs > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const solvedIds = useMemo(() => new Set(solves.map((s) => s.id)), [solves]);
   const sheet = useRef(null);
@@ -78,7 +88,14 @@ export default function Menu({ open, tab, setTab, onClose, settings, updateSetti
 
   const syncNyt = async () => {
     setScrape({ busy: true, message: '' });
-    setScrape({ busy: false, message: await requestScrape() });
+    const { counted, message } = await requestScrape();
+    if (counted) {
+      const t = Date.now();
+      save('lastScrape', t);
+      setLastScrape(t);
+      setNow(t);
+    }
+    setScrape({ busy: false, message });
   };
 
   const playPasted = () => {
@@ -188,8 +205,8 @@ export default function Menu({ open, tab, setTab, onClose, settings, updateSetti
               <p className={syncStatus.state === 'error' ? 'error' : 'muted'} role="status">
                 {syncLine(syncedAt, syncStatus, nyt[0])}
               </p>
-              <button onClick={syncNyt} disabled={scrape.busy || haveToday}>
-                {scrape.busy ? 'Asking…' : 'Sync NYT'}
+              <button onClick={syncNyt} disabled={scrape.busy || haveToday || waitMs > 0}>
+                {scrape.busy ? 'Asking…' : waitMs > 0 ? `Sync NYT (${Math.ceil(waitMs / 60000)} min)` : 'Sync NYT'}
               </button>
               <p className="muted" role="status">
                 {scrape.message ||

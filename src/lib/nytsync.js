@@ -56,15 +56,27 @@ export function hasTodaysPuzzle(nyt, now = Date.now()) {
   return !!newest && newest >= localToday(now);
 }
 
-/** Asks the server to run the scraper now (api/sync-nyt.js). Returns the line to show the player. */
+/** How long the button stays locked on this device after a request reached the server. */
+export const SCRAPE_COOLDOWN_MS = 15 * 60 * 1000;
+
+/** Milliseconds of cool-down left, given when the last request went out (0 when none / expired / clock went back). */
+export function cooldownLeft(last, now = Date.now()) {
+  if (typeof last !== 'number' || last > now) return 0;
+  return Math.max(0, last + SCRAPE_COOLDOWN_MS - now);
+}
+
+/**
+ * Asks the server to run the scraper now (api/sync-nyt.js). Returns the line to show the player, and
+ * `counted`: whether the server answered, which is what starts the cool-down (failures don't).
+ */
 export async function requestScrape({ fetchFn = fetch } = {}) {
   try {
     const res = await fetchFn('api/sync-nyt', { method: 'POST', signal: AbortSignal.timeout?.(20000) });
     const { status } = await res.json();
-    if (res.ok && status === 'started') return 'NYT sync started. Check back in a minute or two, then press Sync library.';
-    if (res.ok && status === 'recent') return 'A sync ran in the last few minutes. Check back shortly, then press Sync library.';
+    if (res.ok && status === 'started') return { counted: true, message: 'NYT sync started. Check back in a minute or two, then press Sync library.' };
+    if (res.ok && status === 'recent') return { counted: true, message: 'A sync ran in the last few minutes. Check back shortly, then press Sync library.' };
   } catch {
     // offline, no server function (local dev), or a reply that isn't JSON
   }
-  return "Couldn't start the NYT sync. Try again later.";
+  return { counted: false, message: "Couldn't start the NYT sync. Try again later." };
 }
