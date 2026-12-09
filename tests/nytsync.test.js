@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extrasOver, fetchRemoteNyt, hasTodaysPuzzle, isEntry, mergeNyt, nytToday } from '../src/lib/nytsync.js';
+import { extrasOver, fetchRemoteNyt, hasTodaysPuzzle, isEntry, mergeNyt, localToday } from '../src/lib/nytsync.js';
 
 const P1 = '0'.repeat(80) + '1';
 const P2 = '0'.repeat(80) + '2';
@@ -65,14 +65,13 @@ test('fetchRemoteNyt propagates network failures', async () => {
   );
 });
 
-test('nytToday uses New York time', () => {
-  // 03:00 UTC on Dec 9 is still Dec 8 in New York.
-  assert.equal(nytToday(Date.parse('2026-12-09T03:00:00Z')), '2026-12-08');
-  assert.equal(nytToday(Date.parse('2026-12-09T06:00:00Z')), '2026-12-09');
+test('localToday uses the device local date', () => {
+  assert.equal(localToday(new Date(2026, 11, 9, 0, 30).getTime()), '2026-12-09');
+  assert.equal(localToday(new Date(2026, 11, 8, 23, 30).getTime()), '2026-12-08');
 });
 
-test("hasTodaysPuzzle: locked once NY's date (or a later one) is in the library", () => {
-  const now = Date.parse('2026-12-08T15:00:00Z'); // Dec 8 in New York
+test("hasTodaysPuzzle: locked once the local date (or a later one) is in the library", () => {
+  const now = new Date(2026, 11, 8, 15).getTime(); // Dec 8 local
   assert.equal(hasTodaysPuzzle([e('2026-12-08')], now), true);
   assert.equal(hasTodaysPuzzle([e('2026-12-09')], now), true); // tomorrow's posted the evening before
   assert.equal(hasTodaysPuzzle([e('2026-12-07')], now), false);
