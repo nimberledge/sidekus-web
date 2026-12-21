@@ -65,7 +65,9 @@ export default function App() {
   const visible = usePageVisible();
   const running = visible && !solved && !menuOpen;
   const clock = useStopwatch(session.ms, running);
-  const recorded = useRef(solved); // a puzzle restored already-solved must not log a second time
+  // Whether this attempt is already in the stats: a puzzle restored solved, or one finished again after an
+  // undo, must not log a second time. Only loading or resetting a puzzle clears it.
+  const recorded = useRef(solved);
 
   // Offer the newest NYT puzzle unless we're on it, solved it, or waved it away.
   const latest = nyt[0];
@@ -110,11 +112,7 @@ export default function App() {
 
   // --- solve detection -------------------------------------------------------
   useEffect(() => {
-    if (!solved) {
-      recorded.current = false;
-      return;
-    }
-    if (recorded.current) return;
+    if (!solved || recorded.current) return;
     recorded.current = true;
     setSolves((s) => [{ id: meta.id, name: meta.name, ms: clock.read(), date: Date.now(), hinted }, ...s].slice(0, 500));
   }, [solved, meta, clock, hinted]);

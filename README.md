@@ -1,32 +1,43 @@
-# sidekus-web
+# Sidekus
 
-Mobile-first React port of [sidekus](../sidekus): a sudoku interface built around drag-to-select and several kinds of pencil-marking. Installable as a PWA and works offline.
+**The daily NYT Hard sudoku, with the pencil marks it deserves.** Sidekus lives on your phone's home screen, works offline, and has no ads, accounts or tracking. I built it for myself and play it every day.
+
+**[Play it →](https://sidekus-web.vercel.app)**
 
 <p>
   <img src="docs/screenshots/phone-play.png" width="250" alt="A game in progress: digits, Top and Center pencil marks, coloured cells">
   <img src="docs/screenshots/phone-hint.png" width="250" alt="A hint: the highlighted box and the explanation under the board">
   <img src="docs/screenshots/lesson.png" width="250" alt="A Learn lesson: the X-Wing, step by step">
 </p>
+
+## Why you'll like it
+
+- **A new puzzle every day.** The latest NYT Hard is offered when you open the app, and the archive goes back to May 2023. Leave one half-finished and it's still there, timer and all, when you come back.
+- **Pencil marks that keep up with you.** Drag across cells and mark them all at once. Top, center, bottom and NYT-style marks each get their own layer, plus nine colours for chasing chains. Or tap **Auto** and let it fill in the candidates.
+- **Hints that teach.** The first press shows you where to look, the second explains the technique and why it works. The board is never filled in for you.
+- **Lessons on real puzzles.** 14 step-by-step walkthroughs, from Full House to XY-Wing, each on a position from a real puzzle.
+- **More when you want it.** Random puzzles from Easy to Brutal, graded by the hardest technique they need, or paste in your own.
+
+## Put it on your phone
+
+1. Open [sidekus-web.vercel.app](https://sidekus-web.vercel.app) on your phone.
+2. **iPhone:** in Safari, tap Share, then **Add to Home Screen**. **Android:** in Chrome, open the menu, then **Install app** or **Add to Home screen**.
+3. Open it from the home screen. After that first launch it works without a connection; you only need to be online to pick up new puzzles.
+
+Your games, times and settings stay on your device. That also means they don't move between devices.
+
 <p>
-  <img src="docs/screenshots/tablet-landscape.png" width="520" alt="Landscape layout on a tablet: board on the left, controls on the right">
-  <img src="docs/screenshots/learn.png" width="185" alt="The Learn page with progress per level">
-  <img src="docs/screenshots/how-to-play.png" width="185" alt="How to play">
+  <img src="docs/screenshots/learn.png" width="250" alt="The Learn page with progress per level">
+  <img src="docs/screenshots/how-to-play.png" width="250" alt="How to play">
 </p>
 
-## Run it
+The installed app is designed for portrait. It also runs in any desktop or tablet browser, where a wide window puts the controls beside the board and the keyboard works too:
 
-```
-npm install
-npm run dev        # http://localhost:5173
-npm run dev:lan    # same, reachable from your phone on the same wifi
-npm test           # solver + game-logic tests
-npm run build      # static site in dist/
-npm run screenshots  # rebuild, then regenerate docs/screenshots/ (Playwright WebKit)
-```
+<p>
+  <img src="docs/screenshots/tablet-landscape.png" width="520" alt="Wide layout in a tablet browser: board on the left, controls on the right">
+</p>
 
-Playwright is a dev dependency for the screenshots (and for checking the layout on phone, tablet and desktop shapes). The first time, fetch its browser with `npx playwright install webkit`. The script serves the production build, seeds a game in progress in `localStorage`, and captures each view, so the images don't depend on whatever you were playing.
-
-## Using it
+## All the details
 
 - **Drag** across cells to select them (a tap selects one). **Multi** keeps adding to the selection; Ctrl/Shift-click does the same on desktop.
 - Modes: **Digit**, **Top**, **Center**, **Bottom** and **Grid** pencil marks (four independent layers; Grid is NYT style, each digit in a fixed spot), and **Color** for cell shading. A fresh install shows Digit, Top, Center and Color; Bottom and Grid are switched on in Settings.
@@ -40,10 +51,25 @@ Playwright is a dev dependency for the screenshots (and for checking the layout 
 - **Learn** (`#/learn`): each lesson walks through a technique on a real position. Pressing the last page's button (Place the digit / Remove them) marks the lesson done (saved in `localStorage` as `learned`); the Learn page and the menu show progress.
 - Settings: light / dark / system theme, which entry modes are shown, which marks display auto candidates, show repeats (on by default), highlight matching digits, auto-remove pencil marks.
 - Progress, timer, settings and solve history are saved in `localStorage`.
-- Layout: the board takes all the space the header and controls leave, and stays square so taps land on the cell you see. In landscape (tablets, laptops, a turned phone) the controls move to the right of the board.
+- Layout: the board takes all the space the header and controls leave, and stays square so taps land on the cell you see. The installed app asks for portrait (`orientation` in `vite.config.js`); in a browser window at least 640px wide and wider than it is tall, the controls move to the right of the board.
 - Opening the app on a new day shows a banner offering the latest NYT puzzle. It sits over the header, next to the menu button, so it doesn't change the board's size. Each puzzle keeps its own progress and timer (the 40 most recent are parked in `localStorage`), so switching never loses a half-finished grid.
 
 Desktop keys: `1-9` in the current mode, `Shift+digit` top, `Alt+digit` center, `Alt+Shift+digit` bottom, `Space` cycles mode, `Backspace` erase, `H` hint, `Esc` clears the hint and selection, arrows move (Shift extends), `Ctrl+Z` / `Ctrl+Y` undo / redo.
+
+## Run it locally
+
+A React port of my desktop app, sidekus, built with Vite. It uses Node 26: the version is set once, in `engines` in `package.json`, and GitHub Actions and Vercel both read it from there.
+
+```
+npm install
+npm run dev        # http://localhost:5173
+npm run dev:lan    # same, reachable from your phone on the same wifi
+npm test           # solver + game-logic tests
+npm run build      # static site in dist/
+npm run screenshots  # rebuild, then regenerate docs/screenshots/ (Playwright WebKit)
+```
+
+Playwright is a dev dependency for the screenshots (and for checking the layout on phone, tablet and desktop shapes). The first time, fetch its browser with `npx playwright install webkit`. The script serves the production build, seeds a game in progress in `localStorage`, and captures each view, so the images don't depend on whatever you were playing.
 
 ## Code layout
 
