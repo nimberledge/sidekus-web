@@ -98,3 +98,7 @@ Playwright is a dev dependency for the screenshots (and for checking the layout 
 ## Deploying (Vercel)
 
 It's a plain Vite static site: framework preset **Vite**, build command `npm run build`, output directory `dist`. Vercel also serves `api/sync-nyt.js`; set `GITHUB_DISPATCH_TOKEN` (see Puzzle data) and redeploy. When the token expires, Sync NYT reports that it couldn't start: make a new one and redeploy. The function doesn't run under `npm run dev`.
+
+## License
+
+The code is [MIT licensed](LICENSE). The license doesn't cover the New York Times puzzles in `src/data/nyt-daily.json`, which aren't mine to license. Sidekus isn't affiliated with The New York Times.
